@@ -561,22 +561,31 @@ function vSession(){const u=U(),a=u.active;normActive(a);const st=stagesOf(a);if
 function vStageList(a,k){const isM=k==='mob',b=a[k],map=isM?MOBM:STRM,list=b.list.map(id=>map[id]).filter(Boolean),tot=list.reduce((t,x)=>t+x.sec,0);
  return `<section class="card p-4 mt-4"><div class="flex items-baseline justify-between gap-2"><h1 class="font-display text-3xl font-extrabold leading-none">${isM?'Movilidad':'Estiramientos'}</h1><span class="text-sm text-dim">~${Math.max(1,Math.round(tot/60))} min</span></div>
   <p class="text-sm text-dim mt-2">${isM?'Prepara las articulaciones que vas a usar hoy. Movimientos suaves y sin dolor.':'Estira los músculos que has trabajado. Sin rebotes y respirando lento.'}</p>
-  <ol class="mt-4 flex flex-col gap-2">${list.map((x,i)=>`<li class="flex gap-3 p-3 rounded-2xl" style="background:var(--surface2)">${GUIDE_PHOTO[x.id]?`<button class="gmini" data-a="guide" data-k="${k}" data-id="${x.id}" aria-label="Ver guía: ${esc(x.n)}">${guidePhoto(x.id,'fig',x.n)}</button>`:`<span class="set-n">${i+1}</span>`}<span class="flex-1 min-w-0"><span class="block font-semibold">${esc(x.n)}</span><span class="block text-sm text-dim">${esc(x.d)}</span></span><span class="text-sm font-semibold whitespace-nowrap">${esc(isM?x.dose:x.sec>30?'30 s por lado':'30 s')}</span></li>`).join('')}</ol>
+  <ol class="mt-4 flex flex-col gap-2">${list.map((x,i)=>`<li class="flex gap-3 p-3 rounded-2xl" style="background:var(--surface2)">${GUIDE_PHOTO[x.id]?`<button class="gmini" data-a="guide" data-k="${k}" data-id="${x.id}" aria-label="Ver guía: ${esc(x.n)}">${guidePhoto(x.id,'fig',x.n)}</button>`:`<span class="set-n">${i+1}</span>`}<span class="flex-1 min-w-0"><span class="block font-semibold">${esc(x.n)}</span><span class="block text-sm text-dim">${esc(x.d)}</span></span><span class="text-sm font-semibold whitespace-nowrap">${esc(isM?x.dose:strDose(x))}</span></li>`).join('')}</ol>
   ${b.done?'<p class="mt-4 font-semibold" style="color:var(--easy)">Bloque hecho.</p>':''}
   <button class="btn-primary w-full mt-4" data-a="blockgo" data-v="${k}">${ic('play',20)}Empezar guiado</button>
   <div class="flex gap-2 mt-2"><button class="btn-ghost flex-1" data-a="blockdone" data-v="${k}">Hecho</button><button class="btn-text flex-1 justify-center" data-a="blockskip" data-v="${k}">Saltar</button></div></section>`}
 function openGuide(k,id){const isM=k==='mob',x=(isM?MOBM:STRM)[id];if(!x)return;
- modal(`${guidePhoto(id,'gph',x.n)}<h2 class="font-display text-3xl font-extrabold leading-none mt-4">${esc(x.n)}</h2><p class="text-dim mt-1">${esc(isM?x.dose:x.sec>30?'30 s por lado':'30 s')}</p><p class="mt-3 text-lg leading-snug">${esc(x.d)}</p><p class="hint">Fotos: Free Exercise DB (dominio público).</p>`,x.n)}
+ modal(`${guidePhoto(id,'gph',x.n)}<h2 class="font-display text-3xl font-extrabold leading-none mt-4">${esc(x.n)}</h2><p class="text-dim mt-1">${esc(isM?x.dose:strDose(x))}</p><p class="mt-3 text-lg leading-snug">${esc(x.d)}</p><p class="hint">Fotos: Free Exercise DB (dominio público).</p>`,x.n)}
 // Calentamiento del primer básico de cada mitad del cuerpo (torso / pierna): 2 series al 50 % y al 75 % (no se anotan).
 function warmTip(a,it,ex){if(a.deload||ex.eq==='body'||!MAIN_SLOTS.has(ex.slot))return '';const w=it.sets[0]&&+it.sets[0].w;if(!(w>0))return '';
  const half=x=>LOWER_SLOTS.has(X(x.ex).slot),first=a.items.findIndex(x=>MAIN_SLOTS.has(X(x.ex).slot)&&X(x.ex).eq!=='body'&&half(x)===half(it));if(a.items[first]!==it)return '';
  const st=stepOf(ex),min=ex.eq==='bar'?20:st,r=f=>Math.max(min,Math.round(w*f/st)*st),ws=[[r(.5),8],[r(.75),4]].filter(([x])=>x<w);if(!ws.length)return '';
  return `<div class="tip mt-3 text-sm" style="border-color:var(--normal)"><b>Calentamiento antes de la 1.ª serie:</b> ${ws.map(([x,n])=>`${n} × ${fmtKg(x)} kg`).join(' y ')}. No se anotan.</div>`}
+// Ejercicios con una extremidad o hacia un lado cada vez (ex.uni): con qué lado empezar, cómo contar y cuándo cambiar.
+const SIDE_TXT={pierna:['la pierna izquierda','la pierna derecha'],brazo:['el brazo izquierdo','el brazo derecho'],lado:['el lado izquierdo','el lado derecho']};
+function uniTxt(ex){const [l,r]=SIDE_TXT[ex.uni],una=ex.uni==='pierna'?'una':'un';
+ return ex.alt?`Alterna en cada repetición, empezando con ${l}. Las repeticiones son por ${ex.uni}: anota las de ${una}.`
+  :`${una[0].toUpperCase()+una.slice(1)} ${ex.uni} cada vez: empieza con ${l}, completa ${ex.time?'el tiempo':'las repeticiones'} y cambia a ${r} sin descanso. Anota ${ex.time?'los segundos':'las repeticiones'} de ${una} ${ex.uni}.`}
+// En la serie en curso: empieza por la izquierda y, al terminarla, un toque avisa del cambio (10 s para colocarte).
+function sideRow(ex,s,k){if(!ex.uni||ex.alt)return '';const [l,r]=SIDE_TXT[ex.uni];
+ return s.side?`<p class="text-sm font-semibold mt-2" style="color:var(--accent)">Ahora ${r}. Después valora la serie.</p>`
+  :`<p class="text-sm text-dim mt-2">Empieza con ${l}.</p><button class="btn-ghost w-full mt-1" data-a="side" data-k="${k}">${ic('swap',18)}Cambiar a ${r}</button>`}
 function vStageStr(u,a){const it=a.items[a.cur],ex=X(it.ex),p=it.p,cur=it.sets.findIndex(s=>!s.rt),body=ex.eq==='body';
  const segs=a.items.map((x,i)=>{const all=x.sets.every(s=>s.rt);return `<button class="sb ${i===a.cur?'cur':all?'done':''}" data-a="goto" data-i="${i}" aria-label="Ir al ejercicio ${i+1}: ${esc(X(x.ex).n)}"></button>`}).join('');
  const rows=it.sets.map((s,k)=>{const done=!!s.rt;
   if(done)return `<div class="set is-done flex items-center gap-3"><span class="set-n">${k+1}</span><span class="flex-1 font-semibold text-lg">${body?'':`${s.w!=null?fmtKg(s.w):'—'} kg × `}${s.r} ${unit(ex)}</span><span class="badge b-${s.rt}">${RT[s.rt]}</span><button class="btn-text" data-a="undo" data-k="${k}" aria-label="Editar serie ${k+1}">Editar</button></div>`;
-  return `<div class="set ${k===cur?'is-cur':''}"><div class="flex items-center gap-2"><span class="set-n">${k+1}</span>${body?`<span class="text-dim text-sm w-[78px] text-center">Peso corporal</span>`:`<input class="num" inputmode="decimal" data-in="w" data-k="${k}" value="${s.w!=null?s.w:''}" placeholder="kg" aria-label="Kilos serie ${k+1}">`}<span class="text-dim">×</span><input class="num" inputmode="numeric" data-in="r" data-k="${k}" value="${s.r}" aria-label="${ex.time?'Segundos':'Repeticiones'} serie ${k+1}"><span class="text-dim text-sm">${ex.time?'seg':body?'reps':'kg / reps'}</span></div>
+  return `<div class="set ${k===cur?'is-cur':''}"><div class="flex items-center gap-2"><span class="set-n">${k+1}</span>${body?`<span class="text-dim text-sm w-[78px] text-center">Peso corporal</span>`:`<input class="num" inputmode="decimal" data-in="w" data-k="${k}" value="${s.w!=null?s.w:''}" placeholder="kg" aria-label="Kilos serie ${k+1}">`}<span class="text-dim">×</span><input class="num" inputmode="numeric" data-in="r" data-k="${k}" value="${s.r}" aria-label="${ex.time?'Segundos':'Repeticiones'} serie ${k+1}"><span class="text-dim text-sm">${ex.time?'seg':body?'reps':'kg / reps'}</span></div>${k===cur?sideRow(ex,s,k):''}
    <div class="flex gap-2 mt-2" role="group" aria-label="¿Cómo fue la serie ${k+1}?">${['easy','ok','hard'].map(r=>`<button class="rb rb-${r}" data-a="rate" data-k="${k}" data-r="${r}">${RT[r]}</button>`).join('')}</div></div>`}).join('');
  const last=a.cur===a.items.length-1,nxt=stagesOf(a)[stagesOf(a).indexOf('str')+1];
  return `<div class="segs mt-3">${segs}</div>
@@ -585,7 +594,7 @@ function vStageStr(u,a){const it=a.items[a.cur],ex=X(it.ex),p=it.p,cur=it.sets.f
     <div class="min-w-0 flex-1">${a.deload?'<span class="chip mb-2" style="border-color:var(--normal);color:var(--normal)">Semana de descarga: pesos al 85 %</span>':''}${it.sub?`<span class="chip mb-2" style="border-color:var(--accent);color:var(--accent)">Sustituye a ${esc(X(it.sub.from).n)} (molestia en ${esc(it.sub.mus)})</span>`:''}${it.warn?`<span class="chip mb-2" style="border-color:var(--accent);color:var(--accent)">Molestia leve en ${esc(it.warn)}</span>`:''}${it.leg?`<span class="chip mb-2" style="border-color:var(--hard);color:var(--hard)">Piernas −${it.leg} % por fatiga de ${esc(a.legAdj?a.legAdj.sport:'deporte')}</span>`:''}${it.fat?`<span class="chip mb-2" style="border-color:var(--accent);color:var(--accent)">${it.fat.less?'Una serie menos':'Alternativa'}: ${esc(it.fat.mus)} entrenado hace menos de 2 días</span>`:''}${it.pre?'<span class="chip mb-2" style="border-color:var(--easy);color:var(--easy)">Prevención de lesiones para tu deporte</span>':''}<p class="text-sm text-dim">Ejercicio ${a.cur+1} de ${a.items.length}</p><h1 class="font-display text-3xl font-extrabold leading-none mt-1">${esc(ex.n)}</h1>${exEn(ex.id)?`<p class="text-sm mt-1">${exEn(ex.id)}</p>`:''}<p class="text-sm text-dim mt-1">${esc(ex.m.join(', '))}</p>
      <button data-a="swap" data-s="1" data-i="${a.cur}" class="btn-ghost mt-3">${ic('swap',18)}Cambiar ejercicio</button></div></div>
    <div class="tip mt-4 text-sm"><b>${presTxt(p,ex)}</b> a RPE ${dec(p.rpe)}: ${rirTxt(p.rpe)}. Descanso ${p.rest} s.${!body&&!(u.prog[ex.id]&&u.prog[ex.id].w)?(startW(ex,u.profile)?' Peso sugerido según tu perfil: ajústalo si la primera serie no encaja con ese RPE.':' Primera vez: elige un peso con el que llegues al rango con ese margen.'):''}</div>
-   ${warmTip(a,it,ex)}
+   ${ex.uni?`<div class="tip mt-2 text-sm">${esc(uniTxt(ex))}</div>`:''}${warmTip(a,it,ex)}
    <div class="flex flex-col gap-2 mt-4">${rows}</div>
   </section>
   <div class="flex gap-2 mt-4"><button data-a="prev" class="btn-ghost flex-1" ${a.cur===0?'disabled':''}>Anterior</button>${last?`<button data-a="stagenext" class="btn-primary flex-[2]">${nxt?`Pasar a ${(nxt==='cond'&&a.cond.kind!=='liss'?'HIIT':STAGE_LBL[nxt]).toLowerCase()}`:'Terminar sesión'}</button>`:`<button data-a="next" class="btn-ghost flex-[2]">Siguiente ejercicio</button>`}</div>`}
@@ -600,8 +609,14 @@ function vStageCond(u,a){const c=a.cond,m=CARDIO_M[c.machine]||{n:'Cardio',d:'',
   <div class="flex flex-wrap gap-2 mt-2"><button class="btn-ghost flex-1" data-a="condswap">${ic('swap',18)}Otra máquina</button><button class="btn-ghost flex-1" data-a="condrateopen">Ya lo hice</button><button class="btn-text" data-a="blockskip" data-v="cond">Saltar</button></div>
   <p class="hint">Con el temporizador en marcha la pantalla se mantiene encendida. Si bloqueas el teléfono, los pitidos pueden no sonar.</p></section>`}
 // Tramos del temporizador para movilidad/estiramientos (los de "por lado" se parten en dos).
+// Con lados (sides), un tramo por lado o sentido: el cambio suena y el lado nuevo aparece en grande.
 function listPhases(k,a){const isM=k==='mob',map=isM?MOBM:STRM;
- return a[k].list.map(id=>map[id]).filter(Boolean).flatMap(x=>isM?[{label:x.n,sub:x.dose,sec:x.sec,kind:'neutral',img:x.id}]:x.sec>30?[{label:x.n,sub:'Lado 1',sec:30,kind:'neutral',img:x.id},{label:x.n,sub:'Lado 2',sec:30,kind:'neutral',img:x.id}]:[{label:x.n,sub:'',sec:x.sec,kind:'neutral',img:x.id}])}
+ return a[k].list.map(id=>map[id]).filter(Boolean).flatMap(x=>x.sides?x.sides.map(sd=>({label:sd,sub:isM?`${x.n} · ${perSide(x.dose)}`:x.n,sec:Math.round(x.sec/x.sides.length),kind:'neutral',img:x.id}))
+  :[{label:x.n,sub:isM?x.dose:'',sec:x.sec,kind:'neutral',img:x.id}])}
+// Dosis de cada lado en la movilidad: '8 por lado' → '8 reps'; '30 s por pierna' → '30 s'.
+const perSide=d=>{const x=String(d||'').replace(/ (en cada sentido|por lado|por pierna)( por pierna)?$/,'');return /^[\d +]+$/.test(x)?x+' reps':x};
+// Dosis de un estiramiento: 30 s, o 30 s por lado si tiene lados.
+const strDose=x=>x.sides?`${Math.round(x.sec/x.sides.length)} s por lado`:`${x.sec} s`;
 // Final progresivo del cardio suave: el último tercio, entre 2 y 5 min, en Z3 (no en descarga ni en bloques de menos de 7 min).
 const lissFinish=(c,deload)=>{const t=c.min*60,f=Math.round(Math.min(300,t/3)/60)*60;return !deload&&f>=120&&t-f>=300?f:0};
 // Tramos del temporizador de cardio. LISS: Z2 (aviso para subir tras 3 min) y final en Z3. HIIT: llegar a Z4 en cada intervalo (Z3 en el moderado).
@@ -989,7 +1004,9 @@ const A={
  close:()=>closeModal(),
  'close-bg':(d,el,e)=>{if(e.target===el)closeModal()},
  rate:d=>rate(+d.k,d.r),
- undo:d=>{const a=U().active;a.items[a.cur].sets[+d.k].rt=null;save();render()},
+ undo:d=>{const a=U().active,s=a.items[a.cur].sets[+d.k];s.rt=null;delete s.side;save();render()},
+ side:d=>{const a=U().active,s=a.items[a.cur].sets[+d.k],r=SIDE_TXT[X(a.items[a.cur].ex).uni][1];s.side=1;save();render();
+  startTimer(10,`Ahora ${r}`,{title:'Cambio de lado',msg:`¡Ahora ${r}!`,side:true})},
  goto:d=>{U().active.cur=+d.i;save();render()},
  prev:()=>{const a=U().active;if(a.cur>0){a.cur--;save();render();scrollTo(0,0)}},
  next:()=>{const a=U().active;if(a.cur<a.items.length-1){a.cur++;save();render();scrollTo(0,0)}},
@@ -997,10 +1014,10 @@ const A={
  finish:()=>finish(),
  stage:d=>{const a=U().active;a.stage=d.v;save();render();scrollTo(0,0)},
  stagenext:()=>goNextStage(),
- blockgo:d=>{const a=U().active;seqStart(listPhases(d.v,a),{title:STAGE_LBL[d.v],onDone:()=>{const x=U().active;if(!x)return;x[d.v].done=true;save();goNextStage()}})},
+ blockgo:d=>{const a=U().active;seqStart(listPhases(d.v,a),{title:STAGE_LBL[d.v],go:{a:'blockgo',v:d.v},onDone:()=>{const x=U().active;if(!x)return;x[d.v].done=true;save();goNextStage()}})},
  blockdone:d=>{const a=U().active;a[d.v].done=true;save();goNextStage()},
  blockskip:d=>{const a=U().active;if(d.v==='cond')a.cond.skipped=true;save();goNextStage()},
- condgo:()=>{const a=U().active;seqStart(condPhases(a.cond,a.deload),{title:condKindLbl(a.cond),onDone:()=>{if(U().active)openCondRate()}})},
+ condgo:()=>{const a=U().active;seqStart(condPhases(a.cond,a.deload),{title:condKindLbl(a.cond),go:{a:'condgo'},onDone:()=>{if(U().active)openCondRate()}})},
  condrateopen:()=>openCondRate(),
  condrate:d=>{const a=U().active;a.cond.done=true;a.cond.rt=d.r;save();closeModal();goNextStage()},
  condswap:()=>{const u=U(),c=u.active.cond,pool=cardioPool(u.profile,{hiit:c.kind!=='liss'});if(pool.length<2)return;const i=pool.findIndex(m=>m.id===c.machine);c.machine=pool[(i+1)%pool.length].id;save();render();toast(`Cambiado a ${CARDIO_M[c.machine].n}`)},

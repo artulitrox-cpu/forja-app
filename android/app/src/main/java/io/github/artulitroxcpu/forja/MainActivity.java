@@ -6,6 +6,7 @@ import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Rational;
+import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -46,9 +47,19 @@ public class MainActivity extends BridgeActivity {
         if (pipAuto && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) enterPip();
     }
 
+    // Al volver de la ventana flotante el WebView puede quedar ampliado (trata el cambio de tamaño como un giro de pantalla).
+    void resetZoom() {
+        if (getBridge() == null) return;
+        WebView wv = getBridge().getWebView();
+        for (int i = 0; i < 30 && wv.zoomOut(); i++) {}
+        wv.requestLayout();
+    }
+
     @Override
     public void onPictureInPictureModeChanged(boolean inPip, Configuration newConfig) {
         super.onPictureInPictureModeChanged(inPip, newConfig);
-        if (getBridge() != null) getBridge().triggerWindowJSEvent("forjapip", "{\"pip\":" + inPip + "}");
+        if (getBridge() == null) return;
+        getBridge().triggerWindowJSEvent("forjapip", "{\"pip\":" + inPip + "}");
+        if (!inPip) getBridge().getWebView().postDelayed(this::resetZoom, 250);
     }
 }

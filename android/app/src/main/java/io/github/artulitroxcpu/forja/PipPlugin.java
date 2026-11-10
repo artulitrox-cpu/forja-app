@@ -34,6 +34,14 @@ public class PipPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void fixZoom(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            main().resetZoom();
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void enter(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             JSObject r = new JSObject();

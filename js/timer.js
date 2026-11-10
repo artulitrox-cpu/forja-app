@@ -5,16 +5,17 @@ let T=null,tInt=null,actx=null;const C=2*Math.PI*19;
 function ensureAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
 function beep(){try{ensureAudio();[0,.25,.5].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=i===2?1320:880;o.connect(g);g.connect(actx.destination);const t=actx.currentTime+d;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.2);o.start(t);o.stop(t+.22)})}catch(e){}}
 // Barra fija abajo: no tapa el ejercicio ni impide hacer scroll o anotar las series mientras corre.
-function startTimer(sec,next){T={end:Date.now()+sec*1000,dur:sec*1000,next,start:Date.now()};
- $('#timer').innerHTML=`<div class="rdock" role="status" aria-label="Descanso">
+// o.title: rótulo de la barra; o.msg: aviso al terminar; o.side: cambio de lado (sin descanso inteligente por pulso).
+function startTimer(sec,next,{title='Descanso',msg='',side=false}={}){T={end:Date.now()+sec*1000,dur:sec*1000,next,start:Date.now(),title,msg,side};
+ $('#timer').innerHTML=`<div class="rdock" role="status" aria-label="${esc(title)}">
   <svg viewBox="0 0 44 44" class="rd-ring" aria-hidden="true"><circle cx="22" cy="22" r="19" class="rd-track"/><circle id="tprog" cx="22" cy="22" r="19" class="rd-prog" stroke-dasharray="${C}" stroke-dashoffset="0" transform="rotate(-90 22 22)"/></svg>
-  <span class="flex-1 min-w-0"><span class="block text-xs text-dim font-semibold">Descanso</span><span id="tt" class="rd-time tabular-nums">${fmtDur(sec*1000)}</span><span class="block text-xs truncate">${esc(next)}</span><span id="trh" class="block text-xs truncate" style="color:var(--hard)"></span></span>
+  <span class="flex-1 min-w-0"><span class="block text-xs text-dim font-semibold">${esc(title)}</span><span id="tt" class="rd-time tabular-nums">${fmtDur(sec*1000)}</span><span class="block text-xs truncate">${esc(next)}</span><span id="trh" class="block text-xs truncate" style="color:var(--hard)"></span></span>
   <button class="rd-btn" data-a="tadd" data-n="-15" aria-label="Quitar 15 segundos">−15</button><button class="rd-btn" data-a="tadd" data-n="15" aria-label="Añadir 15 segundos">+15</button><button class="rd-btn rd-skip" data-a="tskip" aria-label="Saltar descanso">${typeof ic==='function'?ic('close',18):'×'}</button></div>`;
  document.body.classList.add('has-dock');clearInterval(tInt);tInt=setInterval(tickTimer,200);tickTimer()}
 // Descanso inteligente: con pulsómetro, la siguiente serie empieza cuando el pulso baja de 115 ppm (mínimo 30 s).
 function smartRestOn(){const u=typeof U==='function'?U():null;return typeof HR!=='undefined'&&HR.state==='on'&&!(u&&u.settings&&u.settings.smartRest===false)}
-function tickTimer(){if(!T)return;const rem=T.end-Date.now();if(rem<=0){endTimer(true);return}
- const sm=smartRestOn(),rh=$('#trh');if(rh)rh.textContent=sm?`♥ ${HR.bpm||'--'} ppm · sigue al bajar de ${SMART_REST_BPM}`:'';
+function tickTimer(){if(!T)return;const rem=T.end-Date.now();if(rem<=0){endTimer(true,T.msg);return}
+ const sm=!T.side&&smartRestOn(),rh=$('#trh');if(rh)rh.textContent=sm?`♥ ${HR.bpm||'--'} ppm · sigue al bajar de ${SMART_REST_BPM}`:'';
  if(sm&&restReady(HR.bpm,(Date.now()-T.start)/1000)){endTimer(true,'Pulso recuperado: siguiente serie.');return}
  const tt=$('#tt'),tp=$('#tprog');if(tt)tt.textContent=fmtDur(rem+999);if(tp)tp.setAttribute('stroke-dashoffset',C*(1-rem/T.dur))}
 function endTimer(done,msg){clearInterval(tInt);if(done&&T){const m=msg||'Descanso terminado. A por la siguiente serie.';beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}toast(m);pipNotify(m)}T=null;$('#timer').innerHTML='';document.body.classList.remove('has-dock')}
@@ -44,8 +45,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const phaseMs=i=>SEQ.phases[i].sec*1000/FAST;
 // Cada tramo puede llevar zona objetivo: zt=[lo, hi] (con grace en segundos) se vigila durante el tramo;
 // peak=zona mínima a alcanzar en un intervalo fuerte, que se comprueba al terminarlo.
-function seqStart(phases,{title,onDone}){if(!phases.length)return;if(typeof pipPrepare==='function')pipPrepare();
- Object.assign(SEQ,{phases,i:0,title,onDone,paused:null,from:Date.now()});SEQ.end=Date.now()+phaseMs(0);ZW.k='';
+// go: la acción que lo inició ({a, v}), para retomarlo si la app se recarga (js/pip.js).
+function seqStart(phases,{title,onDone,go=null}){if(!phases.length)return;if(typeof pipPrepare==='function')pipPrepare();
+ Object.assign(SEQ,{phases,i:0,title,onDone,go,paused:null,from:Date.now()});SEQ.end=Date.now()+phaseMs(0);ZW.k='';
  ensureAudio();keepAwake(true);seqRender();clearInterval(seqInt);seqInt=setInterval(seqTick,200)}
 function seqTick(){if(!SEQ.phases)return;const rem=SEQ.paused??(SEQ.end-Date.now());if(rem<=0){seqNext();return}
  const t=$('#sq-t');if(t)t.textContent=fmtDur(rem+999);

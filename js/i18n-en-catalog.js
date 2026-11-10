@@ -113,17 +113,17 @@ const CARDIO_EN={
 CARDIO.forEach(c=>{const t=CARDIO_EN[c.id];if(t){add(c.n,t[0]);add(c.d,t[1]);add(c.set,t[2]);add(c.n.toLowerCase(),t[0].toLowerCase())}});
 // Movilidad: [nombre, dosis, descripción]
 const MOB_EN={
- m_circles:['Arm circles','10 per side','Big circles forward and backward.'],
+ m_circles:['Arm circles','10 each direction','Big circles with both arms: first forward, then backward.'],
  m_band_pa:['Band or stick pass-throughs','12 reps','With straight arms, take the band or stick from in front of your body to behind it.'],
  m_wall_slide:['Wall slides','10 reps','Back and arms against the wall, slide your arms up and down without lifting them off.'],
  m_catcow:['Cat-cow','10 reps','On all fours, slowly round and arch your back.'],
  m_open_book:['Open book','8 per side','Lying on your side with knees bent, open your top arm rotating your torso.'],
  m_thread:['Thread the needle','8 per side','On all fours, thread one arm under your body and then open it toward the ceiling.'],
- m_hip_circles:['Hip circles','10 per side','Standing, draw big circles with your knee.'],
- m_9090:['90/90 rotations','8 per side','Seated with both knees at 90°, rotate your legs from side to side.'],
+ m_hip_circles:['Hip circles','5 each direction per leg','Standing (hold on if you need to), draw big circles with your knee: first outward, then inward.'],
+ m_9090:['90/90 rotations','8 to each side, alternating','Seated with both knees at 90°, rotate your legs from side to side.'],
  m_lunge_rot:['Lunge with rotation','6 per side','Long lunge, place your hand on the floor and rotate your torso opening the other arm.'],
  m_glute_br:['Glute bridges','12 reps','Lying down, lift your hips squeezing your glutes and lower slowly.'],
- m_leg_swing:['Leg swings','10 per side','Holding the wall, swing your leg forward and back, then side to side.'],
+ m_leg_swing:['Leg swings','10 + 10 per leg','Holding the wall, swing your leg forward and back 10 times, then side to side 10 times.'],
  m_sl_balance:['Single-leg balance','30 s per leg','Stand on one leg with your knee slightly bent. To make it harder, close your eyes or stand on a soft surface.'],
  m_ankle:['Knee to wall','10 per side','Foot a hand’s width from the wall, bring your knee to touch it without lifting your heel.'],
  m_calf_pump:['Calf raises','15 reps','Raise and lower your heels under control.'],
@@ -133,7 +133,7 @@ const MOB_EN={
 MOB.forEach(m=>{const t=MOB_EN[m.id];if(t){add(m.n,t[0]);add(m.dose,t[1]);add(m.d,t[2])}});
 // Estiramientos: [nombre, descripción]
 const STR_EN={
- s_pec:['Doorway chest stretch','Forearm on a door frame, turn your body the other way.'],
+ s_pec:['Doorway chest stretch','Forearm on a door frame, turn your body the other way. 30 s per side.'],
  s_lat:['Lat stretch','Holding a support, push your hips back letting your chest drop.'],
  s_rear:['Cross-body arm stretch','Bring one arm across your chest and pull it in with the other. 30 s per side.'],
  s_tri:['Triceps stretch','Hand behind your head, gently push the elbow with your other hand. 30 s per side.'],

@@ -157,12 +157,14 @@ function presc(ex,pr,wi=curWeek()){
  return {sets,min,max,rpe,rest};
 }
 function prog(u,ex,p){let g=u.prog[ex.id];if(!g)g=u.prog[ex.id]={w:null,r:p.min};return g}
-const presTxt=(p,ex)=>`${p.sets} × ${p.min}–${p.max} ${unit(ex)}`;
+const presTxt=(p,ex)=>`${p.sets} × ${p.min}–${p.max} ${unit(ex)}${ex.uni?` por ${ex.uni}`:''}`;
+// Trabajo de una serie en segundos: con una extremidad cada vez, el doble (los dos lados).
+const workOf=ex=>WORK*(ex&&ex.uni?2:1);
 const rirTxt=rpe=>{const r=10-rpe;return r<=0?'al fallo':`deja unas ${dec(r)} reps en reserva`};
 function loadTxt(ex,g,pr){if(ex.eq==='body')return `objetivo ${g.r} ${unit(ex)}`;if(g.w)return `${fmtKg(g.w)} kg × ${g.r}`;const sw=pr&&startW(ex,pr);return sw?`${fmtKg(sw)} kg × ${g.r} (sugerido)`:'elige peso inicial'}
 const WARM=480,WORK=45;
 /* Tiempo estimado: 8 min calentamiento + series×45 s + series×descanso */
-function estimate(u,day){let sets=0,rest=0;day.items.forEach(it=>{const p=presc(X(it.ex),u.profile);sets+=p.sets;rest+=p.sets*p.rest});return {sets,warm:WARM,work:sets*WORK,rest,total:WARM+sets*WORK+rest}}
+function estimate(u,day){let sets=0,work=0,rest=0;day.items.forEach(it=>{const ex=X(it.ex),p=presc(ex,u.profile);sets+=p.sets;work+=p.sets*workOf(ex);rest+=p.sets*p.rest});return {sets,warm:WARM,work,rest,total:WARM+work+rest}}
 // Minutos de la parte de fuerza de una plantilla (sin movilidad, cardio ni estiramientos).
 const estMin=(u,day)=>{const e=estimate(u,day);return Math.round((e.work+e.rest)/60)};
 
@@ -447,7 +449,7 @@ function fatigueItems(u,items,fat,inj={}){const notes=[];if(!Object.keys(fat).le
   notes.push(`${ex.n}: una serie menos porque entrenaste ${mus} hace menos de 2 días.`);return {...it,fat:{mus,less:1}}});
  return {items:out,notes}}
 function condLabel(c){const m=CARDIO_M[c.machine];return `${c.kind==='liss'?'Cardio suave':c.kind==='mod'?'Intervalos moderados':'HIIT'}: ${m?m.n.toLowerCase():''}, ${c.min} min`}
-function estSession(s){const mob=s.mob.reduce((t,m)=>t+m.sec+10,0),str=s.items.reduce((t,it)=>t+it.p.sets*(WORK+it.p.rest),0),
+function estSession(s){const mob=s.mob.reduce((t,m)=>t+m.sec+10,0),str=s.items.reduce((t,it)=>t+it.p.sets*(workOf(X(it.ex))+it.p.rest),0),
  cond=s.cond?s.cond.min*60:0,stretch=s.stretch.reduce((t,x)=>t+x.sec,0);return {mob,str,cond,stretch,total:mob+str+cond+stretch}}
 function fitSession(s,limit){const over=()=>(s.est=estSession(s)).total>limit,note=t=>s.notes.push(t);
  // 1) Acorta el acondicionamiento hasta un mínimo de 8 min. El HIIT de reemplazo es la sesión intensa de la semana:
