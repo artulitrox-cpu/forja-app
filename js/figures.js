@@ -18,7 +18,10 @@ const POSES={
  crunch:{act:'core',nofoot:1,anchor:[20,120],a:{head:[36,168],nk:[50,172],sh:[50,172],el:[40,156],ha:[34,166],hip:[104,174],kn:[128,146],ft:[152,178]},b:{head:[58,140],nk:[66,152],sh:[66,152],el:[56,136],ha:[50,146]}},
  facepull:{face:1,act:'arms',anchor:[194,58],a:{...ST,el:[122,66],ha:[146,62]},b:{...ST,el:[80,64],ha:[100,50]}},
  pushdown:{face:1,act:'arms',anchor:[122,4],a:{...ST,el:[100,86],ha:[122,72]},b:{...ST,el:[100,86],ha:[102,112]}},
- legcurl:{act:'legs',bench:1,nofoot:1,a:{head:[34,106],nk:[48,112],sh:[48,112],el:[40,130],ha:[30,118],hip:[108,112],kn:[144,114],ft:[180,116]},b:{ft:[160,82]}}
+ legcurl:{act:'legs',bench:1,nofoot:1,a:{head:[34,106],nk:[48,112],sh:[48,112],el:[40,130],ha:[30,118],hip:[108,112],kn:[144,114],ft:[180,116]},b:{ft:[160,82]}},
+ // Movilidad sin foto: equilibrio a una pierna (sube la rodilla y aguanta) y rotación a cuatro patas (el brazo pasa por debajo y se abre al techo).
+ balance:{face:1,act:'legs',a:{...ST,kn2:[100,144],ft2:[100,180]},b:{...ST,el:[84,80],ha:[72,96],kn2:[120,124],ft2:[114,158]}},
+ thread:{face:-1,act:'arms',nofoot:1,a:{head:[46,118],nk:[60,116],sh:[60,116],el:[60,150],ha:[60,182],sh2:[60,116],el2:[82,146],ha2:[104,166],hip:[128,118],kn:[128,182],ft:[170,182]},b:{head:[44,104],el2:[62,90],ha2:[64,62]}}
 };
 function poseAt(d,t){const o={};new Set([...Object.keys(d.a),...Object.keys(d.b)]).forEach(k=>{const A=d.a[k]||d.b[k],B=d.b[k]||A;o[k]=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]});return o}
 const f1=n=>n.toFixed(1);

@@ -94,6 +94,7 @@ img,svg{max-width:100%}
 .exph{position:relative;display:block;overflow:hidden;background:#fff}
 .exph.fig{width:100%;height:100%;border-radius:inherit}
 .exph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.exfig{display:block;background:var(--surface2)}.exfig .fig{max-height:100%;margin:auto}
 .fig-xl .exph img{object-fit:contain;background:#fff}
 .exph .b{opacity:0;animation:exfade 3s infinite}
 @keyframes exfade{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
@@ -325,7 +326,10 @@ const enTag=(map,id)=>{const n=enName(map,id);return n?` <span class="en">(${esc
 const exEn=id=>enTag(globalThis.CAT_EN&&CAT_EN.EX,id);
 const cardioEn=id=>enTag(CARDIO_GYM,id)||enTag(globalThis.CAT_EN&&CAT_EN.CARDIO,id);
 // Foto de guía (dos imágenes que se alternan) para cardio, movilidad y estiramientos.
-const guidePhoto=(id,cls,label)=>GUIDE_PHOTO[id]?`<span class="exph ${cls}" role="img" aria-label="${esc(label||'Foto de guía')}"><img src="img/ex/${GUIDE_PHOTO[id]}-0.webp" alt="" loading="lazy" decoding="async"><img class="b" src="img/ex/${GUIDE_PHOTO[id]}-1.webp" alt="" loading="lazy" decoding="async"></span>`:'';
+// Foto de guía (inicio y final alternando) o, si no hay foto adecuada, figura animada (GUIDE_ANIM).
+const hasGuide=id=>!!(GUIDE_PHOTO[id]||GUIDE_ANIM[id]);
+const guidePhoto=(id,cls,label)=>GUIDE_PHOTO[id]?`<span class="exph ${cls}" role="img" aria-label="${esc(label||'Foto de guía')}"><img src="img/ex/${GUIDE_PHOTO[id]}-0.webp" alt="" loading="lazy" decoding="async"><img class="b" src="img/ex/${GUIDE_PHOTO[id]}-1.webp" alt="" loading="lazy" decoding="async"></span>`
+ :GUIDE_ANIM[id]?`<span class="exfig ${cls}"><svg viewBox="0 0 200 200" class="fig" data-anim="${GUIDE_ANIM[id]}" data-eq="body" role="img" aria-label="${esc(label||'Animación de guía')}">${figMarkup(GUIDE_ANIM[id],'body',0)}</svg></span>`:'';
 function exRow(u,it,di,i){const ex=X(it.ex),p=it.p||presc(ex,u.profile),g=prog(u,ex,p);
  return `<div class="row"><button class="row-main" data-a="info" data-ex="${ex.id}" data-d="${di}" data-i="${i}" aria-label="Ver técnica de ${esc(ex.n)}">${mini(ex)}<span class="min-w-0 flex-1"><span class="block font-semibold leading-tight">${esc(ex.n)}${exEn(ex.id)}</span><span class="block text-sm text-dim mt-0.5">${presTxt(p,ex)}, RPE ${dec(p.rpe)}</span><span class="block text-sm ${g.w||ex.eq==='body'?'text-fg':'text-accent'}">${loadTxt(ex,g,u.profile)}</span>${it.sub?`<span class="block text-xs mt-0.5" style="color:var(--accent)">En lugar de ${esc(X(it.sub.from).n)} por molestia en ${esc(it.sub.mus)}</span>`:''}${it.warn?`<span class="block text-xs mt-0.5" style="color:var(--accent)">Molestia leve en ${esc(it.warn)}: ve con cuidado</span>`:''}</span></button>${di==null?'':`<button class="btn-ghost" data-a="swap" data-d="${di}" data-i="${i}" aria-label="Cambiar ${esc(ex.n)}">${ic('swap',18)}<span>Cambiar</span></button>`}</div>`}
 function weekStrip(u){const s=weekSchedule(u),td=weekday(Date.now());
@@ -374,12 +378,21 @@ const weekBlock=u=>`<section class="mt-8"><div class="flex items-baseline justif
 function heroMeta(u){const wi=wk(u),d=dayKcal(u);return `<p class="text-sm text-dim mt-1">Bloque ${wi.cyc+1} · semana ${wi.week} de ${wi.len}${wi.deload?' (descarga)':''}${d.total?` · hoy ${nf(d.total)} kcal${d.sport?` (+${nf(d.sport)} deporte)`:''}`:''}${(m=>m?` · ${m.protein} g proteína`:'')(macros(u))}</p>`}
 // Avisos agrupados: el más importante a la vista y el resto plegado.
 // Dos sesiones de fuerza seguidas (últimos 10 días) con la mitad o más de las series "difícil": se propone adelantar la descarga.
+// Las dos últimas sesiones de fuerza (en 10 días) con la mitad o más de las series valoradas como difíciles.
+function recentHard(u){const rec=(u.history||[]).filter(h=>h.kind!=='cardio'&&Date.now()-h.date<10*864e5).slice(0,2);if(rec.length<2)return false;
+ const hard=h=>{const s=(h.items||[]).flatMap(it=>it.sets||[]);return s.length?s.filter(x=>x.rt==='hard').length/s.length:0};return rec.every(h=>hard(h)>=.5)}
+// Descarga a elección: al llegar la semana de descarga, la app pregunta. Si te sientes bien, se pospone una semana (hasta 2 por
+// bloque) moviendo el inicio del bloque, igual que la descarga anticipada. Con sesiones muy duras recientes, se recomienda hacerla.
+const DELOAD_POST_MAX=2;
+function deloadChoice(u){if(!u.cycle)return '';const c=u.cycle,wi=wk(u);if(!wi.deload||c.dlOk===wi.cyc)return '';
+ const n=c.post&&c.post.cyc===wi.cyc?c.post.n:0,tired=recentHard(u),can=n<DELOAD_POST_MAX&&!tired;
+ const why=tired?' Tus dos últimas sesiones fueron muy duras: te conviene hacerla.':n>=DELOAD_POST_MAX?' Ya la pospusiste 2 semanas: toca hacerla.':' Si te sientes con energía, puedes posponerla una semana.';
+ return `<section class="card p-4 mt-3" style="border-color:var(--normal)"><b class="block">Semana de descarga</b><span class="block text-sm mt-1">Después de ${wi.len-1+n} semanas de carga, esta semana va a propósito con menos series, pesos al 85 % y sin HIIT, para soltar la fatiga antes del siguiente bloque.${why}</span><span class="flex flex-wrap gap-2 mt-3"><button class="btn-ghost" data-a="deloadok" style="border-color:var(--normal)">Hacer la descarga</button>${can?'<button class="btn-text" data-a="deloadpost">Me siento bien: posponer 1 semana</button>':''}</span></section>`}
 function deloadSuggest(u){if(!u.cycle)return '';const wi=wk(u),wkk=weekKey(weekStart());if(wi.deload||wi.week===1||u.cycle.dlNo===wkk)return '';
- const rec=(u.history||[]).filter(h=>h.kind!=='cardio'&&Date.now()-h.date<10*864e5).slice(0,2);if(rec.length<2)return '';
- const hard=h=>{const s=(h.items||[]).flatMap(it=>it.sets||[]);return s.length?s.filter(x=>x.rt==='hard').length/s.length:0};if(!rec.every(h=>hard(h)>=.5))return '';
+ if(!recentHard(u))return '';
  return `<section class="card p-4 mt-3" style="border-color:var(--normal)"><b class="block">Tus dos últimas sesiones fueron muy duras</b><span class="block text-sm mt-1">Puede ser fatiga acumulada. Una semana de descarga ahora (menos series y pesos al 85 %) suele traer mejores marcas después.</span><span class="flex flex-wrap gap-2 mt-3"><button class="btn-ghost" data-a="deloadnow" style="border-color:var(--normal)">Descargar esta semana</button><button class="btn-text" data-a="deloadno">Seguir con el bloque</button></span></section>`}
 function homeAlerts(u,ss){const split=h=>h.split(/(?=<section)/).map(x=>x.trim()).filter(Boolean);
- const list=[deloadSuggest(u),fatigueAlert(u,ss),...split(injBanners(u)),...split(banners(u))].filter(Boolean);if(!list.length)return '';
+ const list=[deloadChoice(u),deloadSuggest(u),fatigueAlert(u,ss),...split(injBanners(u)),...split(banners(u))].filter(Boolean);if(!list.length)return '';
  return `<div class="mt-6">${list[0]}${list.length>1?`<details class="mt-2"><summary class="btn-text" style="padding:0">${list.length-1} ${list.length===2?'aviso más':'avisos más'}</summary>${list.slice(1).join('')}</details>`:''}</div>`}
 function liveBanner(u){return u.live?`<section class="card p-4 mt-4 flex items-center gap-3" style="border-color:var(--hard)"><span style="color:var(--hard)">●</span><span class="flex-1"><b class="block">Grabando: ${esc(sportName(u.live))}</b><span class="text-sm text-dim tabular-nums" id="lv-mini">${fmtDur(Date.now()-u.live.start)}</span></span><button class="btn-primary" style="min-height:44px" data-a="livego">Volver</button></section>`:''}
 function vHome(){const u=U(),a=u.active;
@@ -561,12 +574,12 @@ function vSession(){const u=U(),a=u.active;normActive(a);const st=stagesOf(a);if
 function vStageList(a,k){const isM=k==='mob',b=a[k],map=isM?MOBM:STRM,list=b.list.map(id=>map[id]).filter(Boolean),tot=list.reduce((t,x)=>t+x.sec,0);
  return `<section class="card p-4 mt-4"><div class="flex items-baseline justify-between gap-2"><h1 class="font-display text-3xl font-extrabold leading-none">${isM?'Movilidad':'Estiramientos'}</h1><span class="text-sm text-dim">~${Math.max(1,Math.round(tot/60))} min</span></div>
   <p class="text-sm text-dim mt-2">${isM?'Prepara las articulaciones que vas a usar hoy. Movimientos suaves y sin dolor.':'Estira los músculos que has trabajado. Sin rebotes y respirando lento.'}</p>
-  <ol class="mt-4 flex flex-col gap-2">${list.map((x,i)=>`<li class="flex gap-3 p-3 rounded-2xl" style="background:var(--surface2)">${GUIDE_PHOTO[x.id]?`<button class="gmini" data-a="guide" data-k="${k}" data-id="${x.id}" aria-label="Ver guía: ${esc(x.n)}">${guidePhoto(x.id,'fig',x.n)}</button>`:`<span class="set-n">${i+1}</span>`}<span class="flex-1 min-w-0"><span class="block font-semibold">${esc(x.n)}</span><span class="block text-sm text-dim">${esc(x.d)}</span></span><span class="text-sm font-semibold whitespace-nowrap">${esc(isM?x.dose:strDose(x))}</span></li>`).join('')}</ol>
+  <ol class="mt-4 flex flex-col gap-2">${list.map((x,i)=>`<li class="flex gap-3 p-3 rounded-2xl" style="background:var(--surface2)">${hasGuide(x.id)?`<button class="gmini" data-a="guide" data-k="${k}" data-id="${x.id}" aria-label="Ver guía: ${esc(x.n)}">${guidePhoto(x.id,'fig',x.n)}</button>`:`<span class="set-n">${i+1}</span>`}<span class="flex-1 min-w-0"><span class="block font-semibold">${esc(x.n)}</span><span class="block text-sm text-dim">${esc(x.d)}</span></span><span class="text-sm font-semibold whitespace-nowrap">${esc(isM?x.dose:strDose(x))}</span></li>`).join('')}</ol>
   ${b.done?'<p class="mt-4 font-semibold" style="color:var(--easy)">Bloque hecho.</p>':''}
   <button class="btn-primary w-full mt-4" data-a="blockgo" data-v="${k}">${ic('play',20)}Empezar guiado</button>
   <div class="flex gap-2 mt-2"><button class="btn-ghost flex-1" data-a="blockdone" data-v="${k}">Hecho</button><button class="btn-text flex-1 justify-center" data-a="blockskip" data-v="${k}">Saltar</button></div></section>`}
 function openGuide(k,id){const isM=k==='mob',x=(isM?MOBM:STRM)[id];if(!x)return;
- modal(`${guidePhoto(id,'gph',x.n)}<h2 class="font-display text-3xl font-extrabold leading-none mt-4">${esc(x.n)}</h2><p class="text-dim mt-1">${esc(isM?x.dose:strDose(x))}</p><p class="mt-3 text-lg leading-snug">${esc(x.d)}</p><p class="hint">Fotos: Free Exercise DB (dominio público).</p>`,x.n)}
+ modal(`${guidePhoto(id,'gph',x.n)}<h2 class="font-display text-3xl font-extrabold leading-none mt-4">${esc(x.n)}</h2><p class="text-dim mt-1">${esc(isM?x.dose:strDose(x))}</p><p class="mt-3 text-lg leading-snug">${esc(x.d)}</p><p class="hint">${GUIDE_PHOTO[id]?'Fotos: Free Exercise DB (dominio público).':'Figura animada del movimiento.'}</p>`,x.n);ensureAnim()}
 // Calentamiento del primer básico de cada mitad del cuerpo (torso / pierna): 2 series al 50 % y al 75 % (no se anotan).
 function warmTip(a,it,ex){if(a.deload||ex.eq==='body'||!MAIN_SLOTS.has(ex.slot))return '';const w=it.sets[0]&&+it.sets[0].w;if(!(w>0))return '';
  const half=x=>LOWER_SLOTS.has(X(x.ex).slot),first=a.items.findIndex(x=>MAIN_SLOTS.has(X(x.ex).slot)&&X(x.ex).eq!=='body'&&half(x)===half(it));if(a.items[first]!==it)return '';
@@ -749,7 +762,7 @@ function hrCard(){const u=U(),sv=hrSaved(),on=HR.state==='on',z=on?hrZoneOf(HR.b
   ${HR.err?`<p class="text-sm mt-1" style="color:var(--hard)">${esc(HR.err)}</p>`:''}
   ${btns}
   ${sv&&hrSupported()?`<p class="hint">${auto?'Reconexión automática: al abrir Forja con la banda puesta, se conecta sola.':'Este navegador no permite reconectar sin un toque: pulsa "Reconectar" o el indicador de la cabecera. En Chrome puedes activar la reconexión automática en chrome://flags/#enable-web-bluetooth-new-permissions-backend.'}</p>`:''}
-  <label class="check mt-4"><input type="checkbox" data-a="smartrest" ${smart?'checked':''}><span>Descanso inteligente en pesas: pasa a la siguiente serie cuando el pulso baje de ${SMART_REST_BPM} ppm (mínimo 30 s).</span></label>
+  <label class="check mt-4"><input type="checkbox" data-a="smartrest" ${smart?'checked':''}><span>Descanso inteligente: en los accesorios, si tu pulso ya bajó de ${restThr(u.profile)} ppm, la siguiente serie puede empezar antes (nunca antes de 2/3 del descanso). En los ejercicios principales el descanso se respeta entero, porque el músculo tarda más en recuperarse que el pulso.</span></label>
   ${m?`<details class="mt-3"><summary class="text-sm font-semibold">Tus zonas (FC máx. ${m} ppm)</summary><p class="text-sm text-dim mt-2">${m>220-u.profile.age?`FC máx. medida por tu banda (la fórmula 220 − edad daba ${220-u.profile.age}).`:'FC máx. estimada con 220 − edad. Si la banda mide un pico mayor y sostenido, se ajusta sola.'}</p><div class="grid gap-1 mt-2 text-sm">${HR_ZONES.map((x,i)=>{const hi=HR_ZONES[i+1]?Math.round(HR_ZONES[i+1].lo*m)-1:m;return `<div class="flex justify-between"><span><span class="dot" style="background:${ZONE_COL[x.z]}"></span> Z${x.z} ${x.name}</span><span class="text-dim">${Math.round(x.lo*m)||'<'+Math.round(.6*m)}${x.z===1?'':'–'+hi} ppm</span></div>`}).join('')}</div>${u.profile.hrPeak?'<button class="btn-text mt-2" data-a="hrpeakreset">Volver a la fórmula (220 − edad)</button>':''}</details>`:''}</section>`}
 /* ---- Actividad en vivo ---- */
 const LIVE_KEY='forja.live.samples';
@@ -932,7 +945,7 @@ function rate(k,r){const u=U(),a=u.active,it=a.items[a.cur],ex=X(it.ex),set=it.s
  if(rem>=0)next=`Serie ${rem+1} de ${it.sets.length}, ${ex.n}`;
  else if(a.items.slice(a.cur+1).length){a.cur++;next=`Siguiente ejercicio: ${X(a.items[a.cur].ex).n}`}
  save();render();
- if(next)startTimer(it.p.rest,next);else if(a.items.every(x=>x.sets.every(s=>s.rt)))toast('Fuerza completada. Sigue con el siguiente bloque.');}
+ if(next)startTimer(it.p.rest,next,{min:restMin(ex,it.p.rest)});else if(a.items.every(x=>x.sets.every(s=>s.rt)))toast('Fuerza completada. Sigue con el siguiente bloque.');}
 function progress(u,ex,it,done){const p=it.p,g=prog(u,ex,p),sc={easy:-1,ok:0,hard:1};
  const avg=done.reduce((a,s)=>a+sc[s.rt],0)/done.length,ws=done.map(s=>+s.w).filter(v=>v>0);
  if(ws.length)g.w=Math.max(...ws);
@@ -994,6 +1007,9 @@ const A={
  // Adelanta la descarga: esta semana pasa a ser la última del bloque actual.
  deloadnow:()=>{const u=U(),c=u.cycle,wi=wk(u);c.start=weekStart()-(wi.cyc*c.len+c.len-1)*WMS;c.seen=-1;save();render();toast('Esta semana pasa a ser de descarga. El siguiente bloque empieza el lunes.')},
  deloadno:()=>{const u=U();u.cycle.dlNo=weekKey(weekStart());save();render()},
+ deloadok:()=>{const u=U();u.cycle.dlOk=wk(u).cyc;save();render()},
+ deloadpost:()=>{const u=U(),c=u.cycle,wi=wk(u),n=c.post&&c.post.cyc===wi.cyc?c.post.n:0;c.start+=WMS;c.post={cyc:wi.cyc,n:n+1};save();render();scrollTo(0,0);
+  toast('Descarga pospuesta una semana: esta semana sigue el bloque con normalidad.')},
  info:d=>{const ctx=d.from==='swap'?'pick':d.s?{s:1,i:+d.i}:d.d!=null?{d:+d.d,i:+d.i}:null;openInfo(d.ex,ctx)},
  swap:d=>openSwap(d.s?{s:1,i:+d.i}:{d:+d.d,i:+d.i}),
  swapall:()=>openSwapAll(),

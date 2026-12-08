@@ -122,8 +122,14 @@ function keytelPerMin(bpm,pr){const w=pr.weight>0?pr.weight:70,a=+pr.age>0?+pr.a
 function kcalFromSamples(samples,pr){let kcal=0,cov=0;const s=[...samples].sort((a,b)=>a.t-b.t);
  for(let i=1;i<s.length;i++){const dt=Math.min(10000,s[i].t-s[i-1].t);if(dt<=0)continue;kcal+=keytelPerMin((s[i].v+s[i-1].v)/2,pr)*dt/60000;cov+=dt}
  return {kcal,coveredMs:cov}}
-// Descanso inteligente: siguiente serie cuando el pulso baja de 115 ppm y han pasado al menos 30 s.
+// Descanso inteligente. El descanso entre series depende sobre todo de la recuperación del músculo, no del pulso: en los
+// ejercicios pequeños el pulso baja enseguida aunque el músculo siga cansado. Por eso el pulso solo puede acortar el descanso
+// de los accesorios, nunca por debajo de 2/3 del tiempo (mínimo 60 s), y en los básicos se respeta entero.
 const SMART_REST_BPM=115;
+// Umbral: el 60 % de tu FC máx. (inicio de Z2); sin edad, 115 ppm.
+const restThr=pr=>{const m=pr&&hrMax(pr);return m?Math.round(m*.6):SMART_REST_BPM};
+// Descanso mínimo antes de que el pulso pueda adelantar la siguiente serie: básicos, el descanso entero.
+const restMin=(ex,rest)=>MAIN_SLOTS.has(ex.slot)?rest:Math.min(rest,Math.max(60,Math.round(rest*2/3)));
 const restReady=(bpm,elapsed,thr=SMART_REST_BPM,min=30)=>!!bpm&&bpm<thr&&elapsed>=min;
 // RPE propuesto a partir del pulso medio (Z1–2 → 4, Z3 → 6, Z4 → 8, Z5 → 9).
 function suggestRpe(avg,pr){const z=hrZoneOf(avg,pr);return z?[4,4,4,6,8,9][z.z]:6}

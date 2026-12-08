@@ -5,18 +5,22 @@ let T=null,tInt=null,actx=null;const C=2*Math.PI*19;
 function ensureAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
 function beep(){try{ensureAudio();[0,.25,.5].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=i===2?1320:880;o.connect(g);g.connect(actx.destination);const t=actx.currentTime+d;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.2);o.start(t);o.stop(t+.22)})}catch(e){}}
 // Barra fija abajo: no tapa el ejercicio ni impide hacer scroll o anotar las series mientras corre.
-// o.title: rótulo de la barra; o.msg: aviso al terminar; o.side: cambio de lado (sin descanso inteligente por pulso).
-function startTimer(sec,next,{title='Descanso',msg='',side=false}={}){T={end:Date.now()+sec*1000,dur:sec*1000,next,start:Date.now(),title,msg,side};
+// o.title: rótulo de la barra; o.msg: aviso al terminar; o.side: cambio de lado (sin descanso inteligente por pulso);
+// o.min: segundos antes de los cuales el pulso no puede adelantar la siguiente serie (por defecto, el descanso entero).
+function startTimer(sec,next,{title='Descanso',msg='',side=false,min=sec}={}){T={end:Date.now()+sec*1000,dur:sec*1000,next,start:Date.now(),title,msg,side,min};
  $('#timer').innerHTML=`<div class="rdock" role="status" aria-label="${esc(title)}">
   <svg viewBox="0 0 44 44" class="rd-ring" aria-hidden="true"><circle cx="22" cy="22" r="19" class="rd-track"/><circle id="tprog" cx="22" cy="22" r="19" class="rd-prog" stroke-dasharray="${C}" stroke-dashoffset="0" transform="rotate(-90 22 22)"/></svg>
   <span class="flex-1 min-w-0"><span class="block text-xs text-dim font-semibold">${esc(title)}</span><span id="tt" class="rd-time tabular-nums">${fmtDur(sec*1000)}</span><span class="block text-xs truncate">${esc(next)}</span><span id="trh" class="block text-xs truncate" style="color:var(--hard)"></span></span>
   <button class="rd-btn" data-a="tadd" data-n="-15" aria-label="Quitar 15 segundos">−15</button><button class="rd-btn" data-a="tadd" data-n="15" aria-label="Añadir 15 segundos">+15</button><button class="rd-btn rd-skip" data-a="tskip" aria-label="Saltar descanso">${typeof ic==='function'?ic('close',18):'×'}</button></div>`;
  document.body.classList.add('has-dock');clearInterval(tInt);tInt=setInterval(tickTimer,200);tickTimer()}
-// Descanso inteligente: con pulsómetro, la siguiente serie empieza cuando el pulso baja de 115 ppm (mínimo 30 s).
+// Descanso inteligente (js/hr.js): con pulsómetro, un accesorio puede seguir antes si el pulso ya bajó, pero nunca antes de T.min.
 function smartRestOn(){const u=typeof U==='function'?U():null;return typeof HR!=='undefined'&&HR.state==='on'&&!(u&&u.settings&&u.settings.smartRest===false)}
-function tickTimer(){if(!T)return;const rem=T.end-Date.now();if(rem<=0){endTimer(true,T.msg);return}
- const sm=!T.side&&smartRestOn(),rh=$('#trh');if(rh)rh.textContent=sm?`♥ ${HR.bpm||'--'} ppm · sigue al bajar de ${SMART_REST_BPM}`:'';
- if(sm&&restReady(HR.bpm,(Date.now()-T.start)/1000)){endTimer(true,'Pulso recuperado: siguiente serie.');return}
+function tickTimer(){if(!T)return;const rem=T.end-Date.now(),hrOn=typeof HR!=='undefined'&&HR.state==='on',thr=restThr(typeof U==='function'&&U()?U().profile:null);
+ // Al terminar, si el pulso sigue muy alto (más de 20 ppm sobre el umbral), se avisa para tomar unos segundos más.
+ if(rem<=0){endTimer(true,T.msg||(!T.side&&hrOn&&HR.bpm>thr+20?`Descanso terminado. Tu pulso sigue alto (${HR.bpm} ppm): tómate unos segundos más si lo necesitas.`:''));return}
+ const sm=!T.side&&smartRestOn(),early=sm&&T.min<T.dur/1000,rh=$('#trh');
+ if(rh)rh.textContent=!sm?'':early?`♥ ${HR.bpm||'--'} ppm · puedes seguir al bajar de ${thr} desde ${fmtDur(T.min*1000)}`:`♥ ${HR.bpm||'--'} ppm`;
+ if(early&&restReady(HR.bpm,(Date.now()-T.start)/1000,thr,T.min)){endTimer(true,'Pulso recuperado: siguiente serie.');return}
  const tt=$('#tt'),tp=$('#tprog');if(tt)tt.textContent=fmtDur(rem+999);if(tp)tp.setAttribute('stroke-dashoffset',C*(1-rem/T.dur))}
 function endTimer(done,msg){clearInterval(tInt);if(done&&T){const m=msg||'Descanso terminado. A por la siguiente serie.';beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}toast(m);pipNotify(m)}T=null;$('#timer').innerHTML='';document.body.classList.remove('has-dock')}
 // Avisos de zona: como mucho uno por minuto. Subir = tres vibraciones cortas; bajar = dos largas.
@@ -71,7 +75,7 @@ function seqRender(){const ph=SEQ.phases[SEQ.i],n=SEQ.phases.length,nx=SEQ.phase
  const bg=ph.kind==='work'?'var(--hard)':ph.kind==='rest'?'var(--easy)':'var(--bg)',ink=ph.kind==='neutral'?'var(--fg)':'#0b0f16';
  $('#seq').innerHTML=`<div class="seq" style="background:${bg};color:${ink}" role="dialog" aria-modal="true" aria-label="${esc(SEQ.title)}">
   <p class="font-semibold" style="opacity:.8">${esc(SEQ.title)} · ${SEQ.i+1} de ${n}</p>
-  <p class="seq-lbl" aria-live="assertive">${esc(ph.label)}</p>${ph.sub?`<p class="text-lg font-semibold mt-1">${esc(ph.sub)}</p>`:''}${ph.img&&typeof guidePhoto==='function'&&GUIDE_PHOTO[ph.img]?guidePhoto(ph.img,'seq-ph',ph.label):''}
+  <p class="seq-lbl" aria-live="assertive">${esc(ph.label)}</p>${ph.sub?`<p class="text-lg font-semibold mt-1">${esc(ph.sub)}</p>`:''}${ph.img&&typeof guidePhoto==='function'&&hasGuide(ph.img)?guidePhoto(ph.img,'seq-ph',ph.label):''}
   <p id="sq-t" class="seq-time tabular-nums">${fmtDur((SEQ.paused??(SEQ.end-Date.now()))+999)}</p>
   <p id="sq-hr" class="font-semibold mt-1"></p>
   <div class="seq-track"><div id="sq-bar" class="seq-bar"></div></div>
@@ -79,4 +83,4 @@ function seqRender(){const ph=SEQ.phases[SEQ.i],n=SEQ.phases.length,nx=SEQ.phase
   <div class="grid grid-cols-3 gap-2 mt-6 w-full" style="max-width:24rem"><button class="seq-btn" data-a="sqpause">${SEQ.paused!=null?'Seguir':'Pausa'}</button><button class="seq-btn" data-a="sqadd">+15 s</button><button class="seq-btn" data-a="sqskip">Saltar</button></div>
   <button class="seq-btn mt-2 w-full" style="max-width:24rem" data-a="sqexit">Salir del temporizador</button>${typeof pipBtn==='function'?pipBtn('seq-btn mt-2 w-full','max-width:24rem'):''}
   <p class="text-xs mt-4" style="opacity:.75;max-width:20rem">${typeof pipCan!=='undefined'&&pipCan?'Al ir a inicio, Forja queda en una ventana flotante con el tiempo y el pulso. ':''}La pantalla se mantiene encendida. Si bloqueas el teléfono, los pitidos pueden no sonar.</p></div>`;
- seqTick()}
+ seqTick();if(typeof ensureAnim==='function')ensureAnim()}
