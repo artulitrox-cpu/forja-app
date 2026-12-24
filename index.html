@@ -608,10 +608,10 @@ function vProfile(){const u=U(),ids=Object.keys(S.users);
  ${backupCard()}
  ${hrCard()}
  ${installCard()}
- <section class="mt-6"><h2 class="h2">Usuarios en este teléfono</h2><p class="text-sm text-dim mt-1">Cambia de usuario sin cerrar sesión: cada uno sigue con su cuenta iniciada.</p><div class="card mt-3 divide-y divide-[var(--line)]">${ids.map(id=>{const x=S.users[id];return `<div class="flex items-center gap-3 px-4 py-3"><span class="avatar">${esc(x.profile.name[0].toUpperCase())}</span><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(x.profile.name)}</span><span class="block text-sm text-dim truncate">${esc(acctLabel(x))}</span></span>${id===S.activeUser?'<span class="chip chip-a">Activo</span>':`<button class="btn-ghost" data-a="switchuser" data-id="${id}">Usar</button>`}</div>`}).join('')}</div>
+ <section class="mt-6"><h2 class="h2">Usuarios en este teléfono</h2><p class="text-sm text-dim mt-1">Cambia de usuario sin cerrar sesión: cada uno sigue con su cuenta iniciada.</p><div class="card mt-3 divide-y divide-[var(--line)]">${ids.map(id=>{const x=S.users[id];return `<div class="flex items-center gap-3 px-4 py-3"><span class="avatar">${esc(x.profile.name[0].toUpperCase())}</span><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(x.profile.name)}</span><span class="block text-sm text-dim truncate">${esc(acctLabel(x))}</span>${typeof removable==='function'&&removable(x)?`<button class="btn-text text-sm" style="min-height:34px;padding:0" data-a="rmphone" data-id="${id}">Quitar de este teléfono</button>`:''}</span>${id===S.activeUser?'<span class="chip chip-a">Activo</span>':`<button class="btn-ghost" data-a="switchuser" data-id="${id}">Usar</button>`}</div>`}).join('')}</div>
   <div class="flex flex-wrap gap-2 mt-3"><button data-a="adduser" class="btn-ghost flex-1">Añadir usuario</button>${typeof sbUrl==='function'&&sbUrl()?'<button data-a="addacct" class="btn-ghost flex-1">Añadir otra cuenta</button>':''}</div>
   <p class="hint">"Añadir otra cuenta" inicia sesión con la cuenta de otra persona (por ejemplo, tu hijo) sin cerrar la tuya y trae sus datos.</p></section>
- <section class="mt-8 mb-4"><button data-a="deluser" class="btn-text btn-danger">Borrar a ${esc(u.profile.name)} y sus datos</button></section>`}
+ <section class="mt-8 mb-4"><button data-a="deluser" class="btn-text btn-danger">Borrar a ${esc(u.profile.name)} y sus datos</button><p class="hint">Borra el perfil para siempre, también en su cuenta en la nube y en sus otros dispositivos.${typeof removable==='function'&&removable(u)?' Si solo quieres quitarlo de este teléfono, usa "Quitar de este teléfono" en la lista de usuarios.':''}</p></section>`}
 /* ---- Sesión por bloques ---- */
 const STAGE_LBL={mob:'Movilidad',str:'Fuerza',cond:'Cardio',stretch:'Estiramientos'};
 const condKindLbl=c=>c.kind==='liss'?'Cardio suave':c.kind==='mod'?'Intervalos moderados':'HIIT';
@@ -1145,8 +1145,9 @@ const A={
  tskip:()=>endTimer(false),
  switchuser:d=>{S.activeUser=d.id;save();if(typeof activateAcct==='function')activateAcct();view='home';render();scrollTo(0,0);toast(`Hola, ${U().profile.name}`)},
  addacct:()=>openAddAcct(),
+ rmphone:async d=>{const name=S.users[d.id]&&S.users[d.id].profile.name;if(!await removeFromPhone(d.id))return;if(!U())view='onboard';render();toast(`${name} ya no está en este teléfono`)},
  adduser:()=>{view='onboard';render();scrollTo(0,0)},
- deluser:()=>{const u=U();if(!confirm(`Se borrarán el plan, el historial y las cargas de ${u.profile.name}. No se puede deshacer.`))return;delete S.users[u.id];S.deleted=S.deleted||{};S.deleted[u.id]=Date.now();S.activeUser=Object.keys(S.users)[0]||null;save();view='home';render()}
+ deluser:()=>{const u=U();if(!confirm(`Se borrarán para siempre el plan, el historial y las cargas de ${u.profile.name}, en este teléfono y en su cuenta (también en sus otros dispositivos). No se puede deshacer.`))return;delete S.users[u.id];S.deleted=S.deleted||{};S.deleted[u.id]=Date.now();S.activeUser=Object.keys(S.users)[0]||null;save();view='home';render()}
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const fn=A[el.dataset.a];if(fn)fn(el.dataset,el,e)});
 document.addEventListener('submit',e=>{const ck=e.target.closest('form[data-ck]');if(ck){e.preventDefault();saveCheckin(ck);return}

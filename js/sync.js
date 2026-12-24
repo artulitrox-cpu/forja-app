@@ -110,6 +110,20 @@ async function doAuth(f,mode){if(!sb)return;if(accts.length)return addAccount(f,
   if(r.error)throw r.error;if(mode==='up'&&!r.data.session)toast('Cuenta creada. Confirma el correo que te hemos enviado y luego entra.');else toast('Sesión iniciada')}
  catch(e){toast(sbErr(e))}
  f.querySelectorAll('button').forEach(b=>b.disabled=false)}
+/* ---- Quitar de este teléfono ----
+   Solo para perfiles con copia en otra parte: los de otra cuenta iniciada aquí ('acct': se cierra esa sesión y se borran sus
+   perfiles de este teléfono) y los de una cuenta con la sesión ya cerrada ('local': se borra la copia de aquí). La nube no
+   se toca (sin marcas de borrado). Los perfiles de la cuenta principal o sin cuenta no se pueden quitar así: volverían con la
+   sincronización o no existen en otro sitio; para ellos está "Borrar". */
+function removable(x){const a=acctOf(x);if(x.acct&&!a)return 'local';return a&&a!==primaryId()?'acct':null}
+function phoneGroup(x){const k=removable(x);return k==='acct'?Object.values(S.users).filter(u=>acctOf(u)===acctOf(x)):k==='local'?Object.values(S.users).filter(u=>u.acct===x.acct&&!acctOf(u)):[]}
+async function removeFromPhone(id){const x=S.users[id];if(!x)return false;const kind=removable(x);if(!kind)return false;
+ const group=phoneGroup(x),names=group.map(u=>u.profile.name).join(', ');
+ if(!confirm(`Se quitarán de este teléfono: ${names}. Sus datos siguen guardados en su cuenta${kind==='acct'?' y su sesión se cierra en este teléfono':''}. ¿Continuar?`))return false;
+ if(kind==='acct'){const a=acctById(acctOf(x));if(a){try{await mkClient(a.key).auth.signOut({scope:'local'})}catch(e){}accts=accts.filter(y=>y.id!==a.id);acctsSave();
+  if(a.key!=='forja.auth'){try{mkClient(a.key).auth.stopAutoRefresh()}catch(e){}delete clients[a.key];try{localStorage.removeItem(a.key)}catch(e){}}}}
+ group.forEach(u=>delete S.users[u.id]);if(!S.users[S.activeUser])S.activeUser=Object.keys(S.users)[0]||null;
+ saveLocal();activateAcct();return true}
 // Cierra solo la cuenta del perfil activo; las demás siguen iniciadas.
 async function logout(){if(!sb||!sbUser)return;const id=sbUser.id,mine=Object.values(S.users).filter(u=>acctOf(u)===id);
  const wipe=confirm(`¿Borrar también de este teléfono los datos de ${mine.map(u=>u.profile.name).join(', ')||'esta cuenta'}? Pulsa Cancelar para conservarlos.`);
