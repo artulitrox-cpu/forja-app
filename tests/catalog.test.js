@@ -2,10 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load, LOGIC } = require('./helpers');
 
-const c = load(LOGIC);
+const c = load([...LOGIC, 'js/figures.js'], { matchMedia: () => ({ matches: false }) });
 const EX = c.get('EX');
 const SLOT_LABEL = c.get('SLOT_LABEL');
-const POSE_KEYS = ['squat', 'bench', 'ohp', 'row', 'pull', 'curl', 'lateral', 'hinge', 'lunge', 'plank', 'pushup', 'calf', 'crunch', 'facepull', 'pushdown', 'legcurl'];
+const POSE_KEYS = Object.keys(c.get('POSES'));
 
 test('cada ejercicio tiene id único, hueco conocido, material válido y animación existente', () => {
   const ids = new Set();

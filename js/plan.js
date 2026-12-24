@@ -9,7 +9,30 @@ function fmtDur(ms){const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600)
 function weekStartOf(ts){const d=new Date(ts);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
 const weekStart=()=>weekStartOf(Date.now());
 const unit=ex=>ex.time?'s':'reps';
-function inc(ex){if(ex.eq==='body')return 0;if(ex.iso)return 1;if(ex.eq==='db')return 2;return LOWER.has(ex.slot)?5:2.5}
+// Subida de carga; niños y mayores suben las mancuernas de 1 en 1 kg.
+function inc(ex,pr){if(ex.eq==='body')return 0;if(ex.iso)return 1;if(ex.eq==='db')return pr&&['kid','senior','elder'].includes(stageOf(pr))?1:2;return LOWER.has(ex.slot)?5:2.5}
+/* ---- Etapas por edad ----
+   Niño (8–12): técnica, pesos ligeros, nunca al fallo y sin objetivos de calorías. Adolescente (13–17): como principiante,
+   sin calorías. Mayor (65–79) y muy mayor (80+): sin impacto, sin colgarse, sin equilibrio exigente con carga, esfuerzo
+   moderado y equilibrio en cada sesión; desde los 80, además, sin bajar al suelo y con versiones en silla o de pie. */
+const stageOf=pr=>{const a=+(pr&&pr.age)||30;return a<13?'kid':a<18?'teen':a>=80?'elder':a>=65?'senior':'adult'};
+const isMinor=pr=>['kid','teen'].includes(stageOf(pr));
+const isSenior=pr=>['senior','elder'].includes(stageOf(pr));
+// Si un ejercicio, movilidad, estiramiento o cardio es adecuado para la edad (marcas de SAFETY en js/catalog.js).
+function okFor(x,pr){const s=stageOf(pr);
+ if(x.easy&&(s==='adult'||s==='teen'))return false;
+ if(s==='kid'&&(x.skill||x.spine))return false;
+ if(s==='senior'||s==='elder'){if(x.skill||x.hang||x.bal||x.spine||x.impact===true||x.impact==='high')return false;if(s==='elder'&&x.floor)return false}
+ return true}
+/* ---- Material ---- */
+const isGym=pr=>((pr&&pr.equip)||'gym')==='gym';
+function gearOf(pr){if(pr.equip==='db')return ['db'];if(pr.equip==='body')return [];return isGym(pr)?[]:(pr.gear||[])}
+// need: lista de requisitos ('a|b' = cualquiera). En el gimnasio hay de todo.
+function hasGear(pr,need=[]){if(isGym(pr))return true;const g=new Set(gearOf(pr));return need.every(n=>n.split('|').some(x=>g.has(x)))}
+// En casa: peso corporal siempre (con silla y pared); mancuernas y barra solo si las tienes; máquinas y poleas, nunca.
+function canUse(ex,pr){if(isGym(pr))return true;const g=gearOf(pr);
+ if(ex.eq==='machine'||ex.eq==='cable')return false;if(ex.eq==='db'&&!g.includes('db'))return false;if(ex.eq==='bar'&&!g.includes('bar'))return false;
+ return hasGear(pr,ex.need)}
 /* ---- Biometría ---- */
 const hasBio=pr=>!!pr&&pr.weight>0&&pr.height>0&&pr.age>0;
 function bmi(pr){return hasBio(pr)?pr.weight/((pr.height/100)**2):null}
@@ -19,7 +42,7 @@ const bmrFormula=pr=>pr&&pr.bf>0?'Katch-McArdle (usa tu % de grasa del último c
 function suggestDays(pr){let d={fat:4,hyp:4,maint:3}[pr.goal]||3;
  if(pr.level==='beg')d=3;else if(pr.level==='adv'&&pr.goal!=='maint')d+=1;
  const b=bmi(pr);if(b&&b>=30&&pr.goal==='fat'&&pr.level!=='beg')d=Math.max(d,4);
- if((pr.age||0)>=60||(b&&b>=35))d=Math.min(d,3);
+ if((pr.age||0)>=60||(b&&b>=35)||stageOf(pr)==='kid')d=Math.min(d,3);
  return Math.min(5,Math.max(2,d))}
 /* ---- Disponibilidad semanal (0 = lunes … 6 = domingo) ---- */
 const DAY_SHORT=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
@@ -36,7 +59,8 @@ const daysOf=pr=>Math.min(MAX_SESSIONS,availOf(pr).length);
 function strengthDays(pr,n){n=Math.min(MAX_SESSIONS,n);if(n<=0)return 0;
  let f={fat:Math.min(n,4),hyp:Math.min(n,5),maint:Math.min(n,3)}[pr.goal]??Math.min(n,3);
  if(pr.level==='beg')f=Math.min(f,3);return Math.max(1,f)}
-function tdee(pr){const b=bmr(pr);if(!b)return null;const d=daysOf(pr);return Math.round(b*(d<=3?1.375:d<=5?1.55:1.725))}
+// Menores de 18: sin cálculo de calorías (las fórmulas son de adultos y no se ponen objetivos de peso a niños).
+function tdee(pr){if(isMinor(pr))return null;const b=bmr(pr);if(!b)return null;const d=daysOf(pr);return Math.round(b*(d<=3?1.375:d<=5?1.55:1.725))}
 const GOAL_KCAL={fat:.8,hyp:1.1,maint:1};
 function kcalTarget(pr){const t=tdee(pr);return t?Math.round(t*((GOAL_KCAL[pr.goal]||1)+(pr.kcalAdj||0))/10)*10:null}
 const nf=n=>Number(n).toLocaleString(LOC(),{maximumFractionDigits:1});
@@ -57,7 +81,7 @@ const RATIO={
  machine:{chest_press:.4,incline_press:.35,shoulder_press:.3,lateral:.1,rear_delt:.15,squat:1,hamstring_curl:.25,calves:.6},
  cable:{triceps:.15,vertical_pull:.45,horizontal_row:.4,rear_delt:.1,biceps:.15,lateral:.03,core:.25}};
 function startW(ex,pr){if(!hasBio(pr)||ex.eq==='body')return null;const r=(RATIO[ex.eq]||{})[ex.slot];if(!r)return null;
- let w=pr.weight*r*({beg:1,int:1.35,adv:1.7}[pr.level]||1)*(pr.sex==='f'?.7:1)*(pr.age>=50?.85:1)*(pr.loadMod||1);
+ let w=pr.weight*r*({beg:1,int:1.35,adv:1.7}[pr.level]||1)*(pr.sex==='f'?.7:1)*(pr.age>=50?.85:1)*(pr.loadMod||1)*({kid:.4,teen:.75,senior:.65,elder:.45}[stageOf(pr)]||1);
  const st=ex.eq==='db'?1:2.5;w=Math.max(st,Math.round(w/st)*st);if(ex.eq==='bar')w=Math.max(20,w);return w}
 /* ---- Periodización por mesociclos ---- */
 const WMS=7*864e5;
@@ -105,21 +129,26 @@ const LEVEL_PREF={beg:{machine:3,cable:3,db:2,bar:1,body:1},int:{machine:2,cable
 const LEG_ACC=new Set(['hamstring_curl','quad_iso','glute_iso','calves']);
 // 60 años o más, o IMC de 35 o más: sin carga axial alta ni impacto.
 const lowImpact=pr=>(pr.age||0)>=60||(bmi(pr)||0)>=35;
-function pickEx(slot,pr,{off=0,cyc=0,exclude=[]}={}){
- let list=EX.filter(e=>e.slot===slot&&ALLOW[pr.equip||'gym'].includes(e.eq)&&!exclude.includes(e.id));
+function pickEx(slot,pr,{off=0,cyc=0,exclude=[]}={}){const st=stageOf(pr);
+ let list=EX.filter(e=>e.slot===slot&&canUse(e,pr)&&okFor(e,pr)&&!exclude.includes(e.id));
+ // Niños: peso corporal y mancuernas (las máquinas no están hechas para su tamaño).
+ if(st==='kid'){const k=list.filter(e=>e.eq==='body'||e.eq==='db');if(k.length)list=k}
  if(lowImpact(pr)){const safe=list.filter(e=>!e.spine&&!e.impact);if(safe.length)list=safe}
- // Los isométricos (sentadilla en pared) solo entran fuera del core si no hay otra opción.
- if(slot!=='core'){const dyn=list.filter(e=>!e.time);if(dyn.length)list=dyn}
+ // Los isométricos (sentadilla en pared) solo entran fuera del core y del equilibrio si no hay otra opción.
+ if(slot!=='core'&&slot!=='balance'){const dyn=list.filter(e=>!e.time);if(dyn.length)list=dyn}
  if(!list.length)return null;
  const main=MAIN_SLOTS.has(slot),pref=pr.level==='adv'?LEVEL_PREF[main?'advMain':'advAcc']:LEG_ACC.has(slot)?LEVEL_PREF.advAcc:LEVEL_PREF[pr.level]||LEVEL_PREF.beg;
  // Intermedios y avanzados con material para cargar más: los básicos de carga limitada (sentadilla goblet) quedan al final.
  const heavy=main&&pr.level!=='beg'&&list.some(e=>!e.light&&e.eq!=='body');
- const scored=list.map((e,i)=>({e,sc:heavy&&e.light?0:pref[e.eq]||0,i})).sort((a,b)=>b.sc-a.sc||a.i-b.i);
+ // Desde los 80 años, las versiones suaves (silla, pared, de pie) van primero.
+ const scored=list.map((e,i)=>({e,sc:(heavy&&e.light?0:pref[e.eq]||0)+(st==='elder'&&e.easy?5:0),i})).sort((a,b)=>b.sc-a.sc||a.i-b.i);
  const shift=off+(main?0:cyc),top=scored[0].sc;
  let tier=scored.filter(x=>x.sc===top);
  // Variante de otro día o de otro bloque: entran las siguientes opciones con carga, nunca peso corporal ni carga limitada si hay material.
  if(tier.length<2&&shift>0)tier=[...tier,...scored.filter(x=>x.sc<top&&x.e.eq!=='body'&&!(heavy&&x.e.light))];
  return tier[shift%tier.length].e}
+// Si un hueco no tiene ningún ejercicio posible (por material o edad), se usa otro patrón equivalente.
+const SLOT_ALT={lunge:'squat',vertical_pull:'horizontal_row',incline_press:'chest_press',hamstring_curl:'hinge',quad_iso:'squat',glute_iso:'hinge'};
 function genPlan(pr,{swaps={},cyc=0,split=null,nd=strengthDays(pr,daysOf(pr))}={}){
  const sp=split||splitFor(pr,nd),ppl=sp==='ppl',keys=SPLITS[sp]||SPLITS.fb;
  const count={beg:4,int:5,adv:5}[pr.level]||4;
@@ -128,11 +157,11 @@ function genPlan(pr,{swaps={},cyc=0,split=null,nd=strengthDays(pr,daysOf(pr))}={
  const days=[],vary=!ppl&&pr.level!=='beg',seen={};
  for(let i=0;i<Math.max(1,nd);i++){
   const k=keys[i%keys.length],tpl=TPL[k],round=Math.floor(i/keys.length),tag=k+(ppl&&round?'B':''),used={},items=[];
-  const slots=[...tpl.slots.slice(0,count),...(pr.goal==='hyp'&&TPL_HYP[k]||[]),'core'];
-  slots.forEach((sl,pos)=>{const key=`${tag}:${sl}:${pos}`,off=(used[sl]||0)+(ppl?round:0)+(vary?seen[sl]||0:0);used[sl]=(used[sl]||0)+1;
+  const slots=[...tpl.slots.slice(0,count),...(pr.goal==='hyp'&&TPL_HYP[k]||[]),...(isSenior(pr)?['balance']:[]),'core'];
+  slots.forEach((sl,pos)=>{const key=`${tag}:${sl}:${pos}`,off=(used[sl]||0)+(ppl?round:0)+(vary||sl==='balance'?seen[sl]||0:0);used[sl]=(used[sl]||0)+1;
    const exclude=items.map(x=>x.ex),sw=swaps[key]&&X(swaps[key]);
-   const ex=sw&&!exclude.includes(sw.id)?sw:pickEx(sl,pr,{off,cyc,exclude});
-   if(ex)items.push({slot:sl,ex:ex.id,key})});
+   const ex=sw&&!exclude.includes(sw.id)?sw:pickEx(sl,pr,{off,cyc,exclude})||(SLOT_ALT[sl]?pickEx(SLOT_ALT[sl],pr,{off,cyc,exclude}):null);
+   if(ex)items.push({slot:ex.slot,ex:ex.id,key})});
   Object.entries(used).forEach(([sl,n])=>{seen[sl]=(seen[sl]||0)+n});
   days.push({key:k,name:ppl?`${tpl.name} ${round?'B':'A'}`:(SPLIT_NAMES[sp]||{})[k]||tpl.name,focus:tpl.focus,items});
  }
@@ -152,6 +181,13 @@ function presc(ex,pr,wi=curWeek()){
  if(b&&b>=30&&LOWER.has(ex.slot)&&!ex.iso){min+=2;max+=2;rpe-=.5}
  if(ex.time){min={beg:20,int:30,adv:40}[pr.level];max=min+20;rest=Math.min(rest,60)}
  else if(ex.slot==='core'){min=Math.max(min,10);max=Math.max(max,15)}
+ // Por edad: niños y mayores de 80, 2 series de 10–15 con margen amplio; mayores de 65, 10–15 sin pasar de RPE 7.
+ const st=stageOf(pr);
+ if(st==='kid'||st==='elder'){sets=2;if(!ex.time){min=10;max=15}rpe=Math.min(rpe,6);rest=st==='elder'?Math.max(rest,90):Math.min(rest,60)}
+ else if(st==='senior'){if(!ex.time){min=Math.max(min,10);max=Math.max(max,15)}rpe=Math.min(rpe,7)}
+ else if(st==='teen')rpe=Math.min(rpe,7.5);
+ if(ex.time&&(st==='kid'||st==='elder'||st==='senior')){min=15;max=30}
+ if(ex.slot==='balance'){sets=2;rest=Math.min(rest,45);if(!ex.time){min=10;max=20}}
  if(wi){if(wi.deload){sets=Math.max(1,Math.round(sets*.7));rpe-=1.5}else rpe+=rpeOffset(wi)}
  rpe=Math.max(5,Math.min(9.5,rpe));
  return {sets,min,max,rpe,rest};
@@ -160,7 +196,7 @@ function prog(u,ex,p){let g=u.prog[ex.id];if(!g)g=u.prog[ex.id]={w:null,r:p.min}
 const presTxt=(p,ex)=>`${p.sets} × ${p.min}–${p.max} ${unit(ex)}${ex.uni?` por ${ex.uni}`:''}`;
 // Trabajo de una serie en segundos: con una extremidad cada vez, el doble (los dos lados).
 const workOf=ex=>WORK*(ex&&ex.uni?2:1);
-const rirTxt=rpe=>{const r=10-rpe;return r<=0?'al fallo':`deja unas ${dec(r)} reps en reserva`};
+const rirTxt=rpe=>{const r=Math.round(10-rpe);return r<=0?'al fallo':`deja unas ${r} reps en reserva`};
 function loadTxt(ex,g,pr){if(ex.eq==='body')return `objetivo ${g.r} ${unit(ex)}`;if(g.w)return `${fmtKg(g.w)} kg × ${g.r}`;const sw=pr&&startW(ex,pr);return sw?`${fmtKg(sw)} kg × ${g.r} (sugerido)`:'elige peso inicial'}
 const WARM=480,WORK=45;
 /* Tiempo estimado: 8 min calentamiento + series×45 s + series×descanso */
@@ -195,7 +231,9 @@ function upperTpl(u,tpl){let items=tpl.items.filter(it=>!LOWER_SLOTS.has(it.slot
 function weekSchedule(u,ws=weekStart()){
  const pr=u.profile,w=weekObj(u,ws),matches=weekMatches(u,ws),skips=new Set(w.skips),extras=new Set(w.extras);
  const all=[...new Set([...weekDaysFor(u,ws),...extras])].sort((a,b)=>a-b);
- let act=all.filter(d=>matches[d]==null&&!skips.has(d));
+ // La semana en que se crea el perfil, los días anteriores a ese día no cuentan (ni como pendientes ni en la rotación).
+ const born=u.created&&u.created>ws?weekday(u.created):0;
+ let act=all.filter(d=>matches[d]==null&&!skips.has(d)&&d>=born);
  const rest7=act.length>MAX_SESSIONS;if(rest7)act=act.filter(d=>d!==6);
  const n=act.length,F=strengthDays(pr,n),pos=spread(n,F);
  // Con pocos días de fuerza esa semana, el reparto dividido no cubre todo el cuerpo: se usa cuerpo completo.
@@ -336,7 +374,8 @@ const LEG_MAIN=new Set(['squat','hinge']);
 const isLegTpl=tpl=>!!tpl&&tpl.items.some(it=>LEG_MAIN.has(it.slot));
 const lvlIdx=pr=>({beg:0,int:1,adv:2}[pr.level]??0);
 // Máquinas posibles: en gimnasio, las de cardio; en casa, cardio sin material. Bajo impacto si el perfil lo pide.
-function cardioPool(pr,{hiit=false}={}){let l=CARDIO.filter(c=>(pr.equip||'gym')==='gym'?c.eq==='machine':c.eq==='body');
+// En el gimnasio, sus máquinas; en casa, caminar, trotar, step o circuito, más la comba y las máquinas que tengas.
+function cardioPool(pr,{hiit=false}={}){let l=CARDIO.filter(c=>isGym(pr)?c.eq==='machine':(c.eq==='body'||c.need.length>0)&&hasGear(pr,c.need)).filter(c=>okFor(c,pr));
  if(lowImpact(pr))l=l.filter(c=>c.impact==='low');if(hiit)l=l.filter(c=>c.hiit);return l}
 function lissMin(u,[lo,hi]){const add=(u.cprog&&u.cprog.liss&&u.cprog.liss.add)||0;return Math.max(lo,Math.min(hi,lo+Math.round((hi-lo)*lvlIdx(u.profile)/2)+add))}
 function hiitProto(u){if(lowImpact(u.profile))return HIIT_MOD;const l=u.cprog&&u.cprog.hiit&&u.cprog.hiit.lvl;
@@ -344,7 +383,7 @@ function hiitProto(u){if(lowImpact(u.profile))return HIIT_MOD;const l=u.cprog&&u
 const protoMin=(rounds,work,rest)=>Math.round((HIIT_WARM+HIIT_COOL+rounds*(work+rest))/60);
 // Rellena e.cond = {kind:'liss'|'hiit'|'mod', min, machine, proto?, rounds?, work?, rest?} en las entradas de la semana.
 function assignConditioning(u,sched,ws){const pr=u.profile,g=FINISH_MIN[pr.goal]?pr.goal:'maint',wi=u.cycle?wk(u,ws):{deload:false};
- const weeksIn=Math.floor((ws-weekStartOf(u.created||ws))/WMS),noHiit=wi.deload||(pr.level==='beg'&&weeksIn<2);
+ const weeksIn=Math.floor((ws-weekStartOf(u.created||ws))/WMS),noHiit=wi.deload||(pr.level==='beg'&&weeksIn<2)||stageOf(pr)==='elder';
  const cap=noHiit?0:HIIT_CAP[g];
  // Con un deporte habitual, la semana sin partido (ni otra actividad dura registrada) pierde su sesión intensa: un HIIT la sustituye.
  const end=ws+7*DAY_MS,repl=!noHiit&&(pr.sports||[]).length>0&&!sched.some(e=>e.type==='match')&&!(u.activities||[]).some(a=>a.date>=ws&&a.date<end&&a.rpe>=7);
@@ -388,16 +427,16 @@ function condProgress(u,c,rt){u.cprog=u.cprog||{};
 
 /* ============ Movilidad y estiramientos (spec §6) ============ */
 const LOWER_SLOTS=new Set([...LOWER,'quad_iso','glute_iso','prehab']);
-function mobFor(slots,kind,short=false){const low=slots.some(s=>LOWER_SLOTS.has(s)),up=slots.some(s=>!LOWER_SLOTS.has(s)&&s!=='core');
+function mobFor(slots,kind,short=false,pr=null){const low=slots.some(s=>LOWER_SLOTS.has(s)),up=slots.some(s=>!LOWER_SLOTS.has(s)&&s!=='core');
  const zones=kind==='cardio'?['general','cadera','tobillo']:[...(low?['cadera','tobillo']:[]),...(up?['hombro','toracica']:[]),'general'];
- const n=kind==='cardio'||short?4:6,lists=zones.map(z=>MOB.filter(m=>m.zone===z)),out=[];
+ const n=kind==='cardio'||short?4:6,lists=zones.map(z=>MOB.filter(m=>m.zone===z&&(!pr||okFor(m,pr)))),out=[];
  for(let k=0;out.length<n&&lists.some(l=>l.length);k++){const l=lists[k%lists.length];if(l.length)out.push(l.shift())}
  return out}
 const expandMus=m=>m==='Core'?['Abdomen','Oblicuos']:[m];
-function stretchFor(mus,short=false){const set=new Set(mus.flatMap(expandMus)),cap=short?4:6,maxSec=short?210:330;
- const ranked=STRETCH.map((s,i)=>({s,sc:s.mus.filter(m=>set.has(m)).length,i})).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc||a.i-b.i);
+function stretchFor(mus,short=false,pr=null){const set=new Set(mus.flatMap(expandMus)),cap=short?4:6,maxSec=short?210:330;
+ const ok=s=>!pr||okFor(s,pr)&&hasGear(pr,s.need),ranked=STRETCH.filter(ok).map((s,i)=>({s,sc:s.mus.filter(m=>set.has(m)).length,i})).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc||a.i-b.i);
  const out=[];let t=0;for(const {s} of ranked){if(out.length>=cap)break;if(t+s.sec>maxSec)continue;out.push(s);t+=s.sec}
- for(const id of ['s_child','s_hipflex','s_pec','s_ham']){if(out.length>=3)break;const s=STRETCH.find(x=>x.id===id);if(!out.includes(s))out.push(s)}
+ for(const id of ['s_child','s_hipflex','s_pec','s_ham','s_back_chair','s_ham_chair']){if(out.length>=3)break;const s=STRETCH.find(x=>x.id===id);if(ok(s)&&!out.includes(s))out.push(s)}
  return out}
 
 /* ============ Sesión completa y límite de tiempo (spec §4) ============ */
@@ -421,9 +460,9 @@ function buildSession(u,e,{ws=weekStart(),now=Date.now()}={}){const pr=u.profile
  const s={kind,name:kind==='cardio'?'Cardio':e.tpl.name,focus:kind==='cardio'?'':e.tpl.focus,dayIdx:e.dayIdx??null,deload:!!(wi&&wi.deload),
   items:raw.map(it=>{const p=it.pre?{sets:2,min:it.pre.min,max:it.pre.max,rpe:7,rest:60}:presc(X(it.ex),pr,wi);return {slot:it.slot,ex:it.ex,key:it.key,sub:it.sub,warn:it.warn,fat:it.fat,pre:!!it.pre,p:it.fat&&it.fat.less?{...p,sets:Math.max(2,p.sets-1)}:p}}),cond,omitted,notes,legAdj};
  if(s.cond)s.focus=condLabel(s.cond);
- s.mob=mobFor(s.items.map(it=>it.slot),kind,short);
+ s.mob=mobFor(s.items.map(it=>it.slot),kind,short,pr);
  const mus=new Set();s.items.forEach(it=>X(it.ex).m.forEach(m=>mus.add(m)));if(s.cond&&CARDIO_M[s.cond.machine])CARDIO_M[s.cond.machine].mus.forEach(m=>mus.add(m));
- s.stretch=stretchFor([...mus],short);
+ s.stretch=stretchFor([...mus],short,pr);
  if(inj){const fill=(list,pool,n)=>{for(const x of pool){if(list.length>=n)break;if(!list.includes(x))list.push(x)}return list};
   s.mob=fill(safeMobility(s.mob,map),safeMobility(MOB.filter(m=>m.zone==='general'),map),3);
   s.stretch=fill(safeStretch(s.stretch,map),safeStretch(STRETCH,map),3)}
@@ -457,8 +496,8 @@ function fitSession(s,limit){const over=()=>(s.est=estSession(s)).total>limit,no
  if(over()&&s.cond){const c=s.cond,before=c.min,floor=c.repl?Math.min(c.rounds||0,6):2;
   while(over()&&c.min>8){if(c.rounds){if(c.rounds<=floor)break;c.rounds--;c.min=Math.max(8,protoMin(c.rounds,c.work,c.rest))}else c.min--}
   if(c.min<before)note(`Cardio acortado a ${c.min} min para caber en tu tiempo.`)}
- // La prevención de lesiones no se recorta: antes salen los accesorios.
- const iso=it=>!MAIN_SLOTS.has(it.slot)&&it.slot!=='prehab';
+ // La prevención de lesiones y el equilibrio (mayores) no se recortan: antes salen los accesorios.
+ const iso=it=>!MAIN_SLOTS.has(it.slot)&&it.slot!=='prehab'&&it.slot!=='balance';
  // Quita el último accesorio; el core, al final.
  const removeOne=()=>{let i=-1;for(let k=s.items.length-1;k>=0;k--)if(iso(s.items[k])&&s.items[k].slot!=='core'){i=k;break}
   if(i<0)i=s.items.findIndex(it=>it.slot==='core');if(i<0)return false;

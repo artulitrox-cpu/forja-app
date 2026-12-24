@@ -93,6 +93,15 @@ const EX_EN={
  sl_bridge:['Single-leg glute bridge','Lying on your back with one leg straight, lift your hips pushing through the other heel.','Hips rise level, without rotating.'],
  crunch_machine:['Machine crunch','Seated with your feet anchored, crunch toward your knees and return under control.','Exhale on the way down and don’t pull with your arms.'],
  copenhagen:['Copenhagen plank','Side-on with your forearm on the floor and your top leg resting on a bench, lift your hips and keep your body straight. The bottom leg hangs free.','Start with your knee on the bench (easy version); with your ankle it’s harder. No groin pain.'],
+ sit_stand:['Sit to stand','Sit on the edge of a sturdy chair without wheels (or the bench) with your feet under your knees, stand up without using your hands and sit back down slowly.','If it’s hard, rest your hands on your thighs. To make it harder, hold a dumbbell at your chest.'],
+ wall_pushup:['Wall push-ups','Standing facing a wall with your hands at chest height, bend your elbows to bring your chest toward the wall and push back.','The further your feet are from the wall, the harder it is.'],
+ incline_pushup:['Push-ups with hands on the bench','With your hands on the bench or the edge of a sturdy table and your body straight, lower your chest toward the edge and push back.','The lower the support, the harder it is.'],
+ hip_ext:['Standing hip extension','Standing and holding the back of a chair, take one straight leg back squeezing your glute, without arching your back, and return slowly.','Short, controlled movement: your torso doesn’t lean.'],
+ side_leg:['Standing side leg raise','Standing and holding a chair, lift one leg out to the side with your toes facing forward and lower it slowly.','Strengthens your hips for steadier walking.'],
+ seated_knee:['Seated knee raises','Sitting on the edge of a chair with your back straight and hands on the seat, raise one knee toward your chest, then the other, tightening your abs.','Breathe out as you lift your knee.'],
+ bal_tandem:['Tandem stance','Standing next to a wall or a chair, place one foot right in front of the other, heel to toe, and hold. Touch the support only if you need to.','Look at a fixed point ahead.'],
+ bal_single:['Single-leg stand with support','Standing next to a chair, rest one hand on it and lift one foot a few centimetres. When you feel steady, let go.','Keep your standing knee slightly bent.'],
+ heel_toe:['Heel-to-toe walk','Next to a wall, walk in a straight line placing the heel of one foot right in front of the toes of the other. There and back.','Loose arms help your balance; use the wall if you need to.'],
  woodchop:['Cable woodchop','Side-on to the high pulley, pull the handle diagonally to the opposite hip rotating your torso.','Arms almost straight: the rotation comes from your torso.']};
 EX.forEach(e=>{const t=EX_EN[e.id];if(t){add(e.n,t[0]);add(e.d,t[1]);add(e.t,t[2])}});
 // Máquinas de cardio: [nombre, descripción, ajustes]
@@ -109,6 +118,7 @@ const CARDIO_EN={
  walk:['Brisk walk','Walk at a brisk pace outdoors or at home.','Active arms and a natural stride.'],
  jog:['Jog','Easy jog; in HIIT, short sprints in the hard intervals.','Proper shoes and a stable surface.'],
  bw_circuit:['Bodyweight circuit','Jumping jacks, mountain climbers and squats back to back.','Clean technique before speed.'],
+ rope:['Jump rope','Low, light jumps on the balls of your feet, turning the rope with your wrists.','Start with short rounds of 30 to 60 s.'],
  step_march:['Marching and step-ups in place','March lifting your knees or step up and down a step.','No jumping: easy on the joints.']};
 CARDIO.forEach(c=>{const t=CARDIO_EN[c.id];if(t){add(c.n,t[0]);add(c.d,t[1]);add(c.set,t[2]);add(c.n.toLowerCase(),t[0].toLowerCase())}});
 // Movilidad: [nombre, dosis, descripción]
@@ -129,6 +139,8 @@ const MOB_EN={
  m_calf_pump:['Calf raises','15 reps','Raise and lower your heels under control.'],
  m_squat_hold:['Deep squat hold','30 s','Sink into a deep squat and push your knees out with your elbows.'],
  m_inchworm:['Inchworm','6 reps','From standing, walk your hands out to a plank and back.'],
+ m_seat_rot:['Seated trunk rotation','8 per side','Sitting in a chair with your arms crossed over your chest, slowly turn your torso to one side and then the other.'],
+ m_seat_march:['Seated march','20 steps','Sitting on the edge of the chair, lift and lower your knees alternately, as if walking.'],
  m_jacks:['Easy jumping jacks','40 s','Jump opening and closing your legs and arms at an easy pace.']};
 MOB.forEach(m=>{const t=MOB_EN[m.id];if(t){add(m.n,t[0]);add(m.dose,t[1]);add(m.d,t[2])}});
 // Estiramientos: [nombre, descripción]
@@ -147,7 +159,10 @@ const STR_EN={
  s_glute:['Figure 4','Lying down, cross one ankle over the opposite knee and pull your legs in. 30 s per side.'],
  s_hipflex:['Low lunge','Back knee on the floor, push your hips forward. 30 s per side.'],
  s_add:['Butterfly','Seated, bring the soles of your feet together and let your knees drop.'],
- s_calf:['Wall calf stretch','Hands on the wall and one leg back with the heel down. 30 s per side.']};
+ s_calf:['Wall calf stretch','Hands on the wall and one leg back with the heel down. 30 s per side.'],
+ s_ham_chair:['Seated chair hamstring stretch','Sitting on the edge of a chair, straighten one leg with the heel on the floor and lean forward with a straight back. 30 s per side.'],
+ s_glute_chair:['Seated figure 4','Sitting in a chair, cross one ankle over the opposite knee and lean slightly forward with a straight back. 30 s per side.'],
+ s_back_chair:['Seated forward bend','Sitting with your feet apart, slowly let your torso drop forward between your knees and breathe deeply.']};
 STRETCH.forEach(x=>{const t=STR_EN[x.id];if(t){add(x.n,t[0]);add(x.d,t[1])}});
 // Deportes y tipos de juego
 const SPORT_EN={football:['Football',{gk:'Goalkeeper',def:'Defender',mid:'Midfielder',fwd:'Forward',rec:'Casual match'}],
@@ -173,7 +188,7 @@ Object.entries(MUS_EN).forEach(([es,en])=>add(es,en));
 const LBL={
  'press de pecho':'chest press','pecho superior':'upper chest','press de hombro':'shoulder press','deltoide lateral':'side delts','tríceps':'triceps','tirón vertical':'vertical pull','remo':'row','deltoide posterior':'rear delts','bíceps':'biceps','sentadilla':'squat','bisagra de cadera':'hip hinge','pierna unilateral':'single leg','isquiotibiales':'hamstrings','gemelos':'calves','core':'core','aperturas de pecho':'chest flyes','cuádriceps aislado':'quad isolation','glúteo aislado':'glute isolation',
  'Principiante':'Beginner','Intermedio':'Intermediate','Avanzado':'Advanced','Perder grasa':'Lose fat','Ganar masa muscular':'Build muscle','Mantenimiento y salud':'Maintenance and health','perder grasa':'lose fat','ganar masa muscular':'build muscle','mantenimiento y salud':'maintenance and health',
- 'Mujer':'Female','Hombre':'Male','Gimnasio completo':'Full gym','Mancuernas en casa':'Dumbbells at home','Solo peso corporal':'Bodyweight only',
+ 'Mujer':'Female','Hombre':'Male','Gimnasio completo':'Full gym','Gimnasio':'Gym','En casa':'At home','equilibrio':'balance','Banco ajustable':'Adjustable bench','Barra con discos':'Barbell and plates','Rack o soportes para la barra':'Rack or barbell stands','Barra de dominadas':'Pull-up bar','Escalón o cajón firme':'Sturdy step or box','Comba (cuerda para saltar)':'Jump rope','Bicicleta estática':'Exercise bike','Cinta de correr':'Treadmill','Máquina de remo':'Rowing machine','Mancuernas en casa':'Dumbbells at home','Solo peso corporal':'Bodyweight only',
  'Barra':'Barbell','Mancuernas':'Dumbbells','Polea':'Cable','Máquina':'Machine','Peso corporal':'Bodyweight',
  'Fácil':'Easy','Normal':'Normal','Difícil':'Hard','Baja':'Low','Moderada':'Moderate','Alta':'High',
  'Recuperación':'Recovery','Aeróbica suave':'Easy aerobic','Aeróbica':'Aerobic','Umbral':'Threshold','Máximo':'Max',
