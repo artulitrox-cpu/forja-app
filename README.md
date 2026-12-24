@@ -71,6 +71,7 @@ La sincronización ocurre así:
 - Los cambios se suben 1,5 s después de guardar.
 - Los datos se descargan al iniciar sesión, al volver a la pestaña y cada 90 s.
 - Si hay conflicto, gana la versión más reciente de cada perfil.
+- **Varias cuentas en un teléfono:** en *Perfil → Usuarios en este teléfono*, "Añadir otra cuenta" inicia sesión con la cuenta de otra persona sin cerrar la tuya. Cada perfil queda ligado a su cuenta (`u.acct`; los que no tienen, a la principal), cada sesión se guarda aparte (`forja.auth`, `forja.auth.<x>`) y cambiar de usuario cambia de cuenta. Cada cuenta guarda en la nube solo sus perfiles; "Cerrar sesión" cierra solo la del usuario activo.
 - Sin conexión, la app sigue funcionando en local y sube los cambios al reconectar.
 
 ## 4. Instalar en el teléfono
