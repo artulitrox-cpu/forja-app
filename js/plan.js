@@ -20,12 +20,13 @@ const isMinor=pr=>['kid','teen'].includes(stageOf(pr));
 const isSenior=pr=>['senior','elder'].includes(stageOf(pr));
 // Si un ejercicio, movilidad, estiramiento o cardio es adecuado para la edad (marcas de SAFETY en js/catalog.js).
 // La encuesta "Mi punto de partida" (profile.ability) lo matiza: si puedes bajar al suelo y levantarte, se permiten los
-// ejercicios en el suelo aunque tengas más de 80; con buen equilibrio, los de equilibrio con tu peso corporal.
-function okFor(x,pr){const s=stageOf(pr),ab=(pr&&pr.ability)||{};
+// ejercicios de fuerza en el suelo aunque tengas más de 80; con buen equilibrio, los de equilibrio con tu peso corporal.
+// warm: movilidad y estiramientos; desde los 80 siempre de pie o sentado (bajar y subir del suelo varias veces marea y cansa).
+function okFor(x,pr,{warm=false}={}){const s=stageOf(pr),ab=(pr&&pr.ability)||{};
  if(x.easy&&(s==='adult'||s==='teen'))return false;
  if(s==='kid'&&(x.skill||x.spine))return false;
  if(s==='senior'||s==='elder'){if(x.skill||x.hang||x.spine||x.impact===true||x.impact==='high')return false;
-  if(x.bal&&!(ab.balance&&x.eq==='body'))return false;if(s==='elder'&&x.floor&&!ab.floor)return false}
+  if(x.noSenior||x.bal&&!(ab.balance&&x.eq==='body'))return false;if(s==='elder'&&x.floor&&(!ab.floor||warm))return false}
  return true}
 /* ---- Material ---- */
 const isGym=pr=>((pr&&pr.equip)||'gym')==='gym';
@@ -456,12 +457,12 @@ function condProgress(u,c,rt){u.cprog=u.cprog||{};
 const LOWER_SLOTS=new Set([...LOWER,'quad_iso','glute_iso','prehab']);
 function mobFor(slots,kind,short=false,pr=null){const low=slots.some(s=>LOWER_SLOTS.has(s)),up=slots.some(s=>!LOWER_SLOTS.has(s)&&s!=='core');
  const zones=kind==='cardio'?['general','cadera','tobillo']:[...(low?['cadera','tobillo']:[]),...(up?['hombro','toracica']:[]),'general'];
- const n=kind==='cardio'||short?4:6,lists=zones.map(z=>MOB.filter(m=>m.zone===z&&(!pr||okFor(m,pr)))),out=[];
+ const n=kind==='cardio'||short?4:6,lists=zones.map(z=>MOB.filter(m=>m.zone===z&&(!pr||okFor(m,pr,{warm:true})))),out=[];
  for(let k=0;out.length<n&&lists.some(l=>l.length);k++){const l=lists[k%lists.length];if(l.length)out.push(l.shift())}
  return out}
 const expandMus=m=>m==='Core'?['Abdomen','Oblicuos']:[m];
 function stretchFor(mus,short=false,pr=null){const set=new Set(mus.flatMap(expandMus)),cap=short?4:6,maxSec=short?210:330;
- const ok=s=>!pr||okFor(s,pr)&&hasGear(pr,s.need),ranked=STRETCH.filter(ok).map((s,i)=>({s,sc:s.mus.filter(m=>set.has(m)).length,i})).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc||a.i-b.i);
+ const ok=s=>!pr||okFor(s,pr,{warm:true})&&hasGear(pr,s.need),ranked=STRETCH.filter(ok).map((s,i)=>({s,sc:s.mus.filter(m=>set.has(m)).length,i})).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc||a.i-b.i);
  const out=[];let t=0;for(const {s} of ranked){if(out.length>=cap)break;if(t+s.sec>maxSec)continue;out.push(s);t+=s.sec}
  for(const id of ['s_child','s_hipflex','s_pec','s_ham','s_back_chair','s_ham_chair']){if(out.length>=3)break;const s=STRETCH.find(x=>x.id===id);if(ok(s)&&!out.includes(s))out.push(s)}
  return out}

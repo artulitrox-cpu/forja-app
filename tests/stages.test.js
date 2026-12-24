@@ -106,3 +106,11 @@ test('cardio suave no más largo de lo que camina seguido', () => {
   const conds = g('weekSchedule')(u, WS).filter((e) => e.cond).map((e) => e.cond);
   assert.ok(conds.length && conds.every((c) => c.min <= 8), JSON.stringify(conds.map((c) => c.min)));
 });
+
+test('desde los 80, aunque pueda bajar al suelo, el calentamiento y los estiramientos son de pie o sentado', () => {
+  const u = mkUser({ age: 86, height: 168, weight: 70, equip: 'home', gear: ['db', 'bench'], ability: { push: 'floor', pushReps: 30, floor: true, balance: true } });
+  for (const s of sessions(u)) for (const m of [...s.mob, ...s.stretch]) assert.ok(!m.floor && !m.noSenior, `${s.name}: ${m.n}`);
+  assert.ok(u.plan.days.some((d) => d.items.some((it) => it.ex === 'pushup')), 'las flexiones en el suelo sí');
+  // El gusano tampoco a los 70.
+  assert.ok(!g('okFor')(g('MOB').find((m) => m.id === 'm_inchworm'), sampleProfile({ age: 70 })));
+});

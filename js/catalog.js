@@ -212,12 +212,13 @@ SE('s_ham_chair','Isquios sentado en silla','Isquiotibiales'.split(','),60,'Sent
 SE('s_glute_chair','Figura 4 sentado','Glúteos'.split(','),60,'Sentado en una silla, cruza un tobillo sobre la rodilla contraria e inclínate un poco hacia delante con la espalda recta. 30 s por lado.',['Tobillo izquierdo cruzado','Tobillo derecho cruzado']);
 SE('s_back_chair','Inclinación hacia delante sentado','Lumbares,Dorsal ancho'.split(','),30,'Sentado con los pies separados, deja caer el tronco despacio hacia delante entre las rodillas y respira hondo.');
 // Seguridad por edad y material necesario (js/plan.js: okFor y canUse). floor: hay que bajar al suelo; bal: equilibrio
-// exigente; hang: colgarse de una barra; skill: técnica o carga articular exigentes; easy: versión suave (mayores, niños).
+// exigente; hang: colgarse de una barra; skill: técnica o carga articular exigentes; easy: versión suave (mayores, niños);
+// noSenior: no a partir de 65 años (el gusano: cabeza abajo y peso en las muñecas).
 // need: material en casa ('a|b' = cualquiera de los dos; 'gym' = solo en gimnasio).
 const SAFETY={floor:['plank','deadbug','glute_bridge','sl_bridge','ytw','copenhagen','pushup','decline_pushup','nordic','pike','m_catcow','m_open_book','m_thread','m_9090','m_glute_br','m_inchworm','s_child','s_cobra','s_ham','s_glute','s_add','s_hipflex'],
  bal:['bulgarian','lunge_db','lunge_body','sl_rdl','stepup','calf_body','m_squat_hold','m_lunge_rot'],hang:['pullup','chinup','hanging_raise','assisted','s_lat'],
  skill:['nordic','pike','decline_pushup','deadlift','bench_dip','skull','back_ext','hip_thrust','copenhagen','db_legcurl'],impactHigh:['m_jacks'],
- easy:['m_seat_rot','m_seat_march','s_ham_chair','s_glute_chair','s_back_chair']};
+ easy:['m_seat_rot','m_seat_march','s_ham_chair','s_glute_chair','s_back_chair'],noSenior:['m_inchworm']};
 const NEED={bench_db:['bench'],incline_db:['bench'],db_fly:['bench'],db_legcurl:['bench'],stepup:['step|bench'],skull:['bench'],hip_thrust:['bench'],bench_bb:['bench','rack'],incline_bb:['bench','rack'],squat_bb:['rack'],ohp_bb:['rack'],
  pullup:['pullbar'],chinup:['pullbar'],hanging_raise:['pullbar'],assisted:['pullbar'],inv_row:['pullbar'],back_ext:['gym'],
  treadmill_walk:['treadmill'],treadmill_run:['treadmill'],bike:['bike'],recumbent:['bike'],elliptical:['elliptical'],rower:['rower'],airbike:['gym'],stair:['gym'],skierg:['gym'],rope:['rope'],s_lat:['pullbar']};
