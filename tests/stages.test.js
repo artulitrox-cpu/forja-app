@@ -66,3 +66,43 @@ test('la semana en que se crea el perfil, los días anteriores no quedan pendien
   assert.ok(!s.some((e) => e.wd < 3 && e.type === 'strength'), 'lunes y miércoles no cuentan');
   assert.equal(s.find((e) => e.type === 'strength').tpl.key, 'fbA', 'la rotación empieza el primer día real');
 });
+
+test('encuesta: 86 años que hace 30 flexiones, baja al suelo y tiene buen equilibrio empieza en su escalón', () => {
+  const ab = { push: 'floor', pushReps: 30, floor: true, chair: true, balance: true, walk: 30 };
+  const u = mkUser({ age: 86, height: 168, weight: 70, equip: 'home', gear: ['db', 'bench'], ability: ab });
+  const all = u.plan.days.flatMap((d) => d.items.map((it) => it.ex));
+  assert.ok(all.includes('pushup') && !all.includes('wall_pushup'), 'flexiones en el suelo');
+  assert.ok(all.includes('goblet') && !all.includes('sit_stand'), 'sentadilla con mancuerna');
+  assert.ok(all.includes('glute_bridge') && all.includes('deadbug'), 'suelo permitido');
+  // Sin encuesta, lo prudente por edad.
+  const base = mkUser({ age: 86, height: 168, weight: 70, equip: 'home', gear: ['db', 'bench'] }).plan.days.flatMap((d) => d.items.map((it) => it.ex));
+  assert.ok(base.includes('wall_pushup') && base.includes('sit_stand') && !base.includes('pushup'));
+  // Las flexiones parten de lo que hace (70 %, hasta 20).
+  const applyAbility = g('applyAbility');
+  applyAbility(u);
+  assert.equal(u.prog.pushup.r, 20);
+  // Mancuernas que usa: 8 kg en remo o press → 8 kg en press, 5 kg en press de hombro.
+  const pr = { ...u.profile, ability: { db: 8 } };
+  assert.equal(g('startW')(X('bench_db'), pr), 8);
+  assert.equal(g('startW')(X('ohp_db'), pr), 5);
+});
+
+test('escalones automáticos: suben al siguiente nivel posible y nunca a uno inadecuado para la edad', () => {
+  const ladderNext = g('ladderNext'), promote = g('promote');
+  const elder = sampleProfile({ age: 86, equip: 'home', gear: ['db', 'bench'] });
+  assert.equal(ladderNext('wall_pushup', elder).id, 'incline_pushup');
+  assert.equal(ladderNext('incline_pushup', elder), null, 'a los 86, sin poder bajar al suelo, no pasa a flexiones en el suelo');
+  assert.equal(ladderNext('incline_pushup', { ...elder, ability: { floor: true } }).id, 'pushup');
+  const u = mkUser({ age: 86, height: 168, weight: 70, equip: 'home', gear: ['db', 'bench'] });
+  const nx = promote(u, 'wall_pushup');
+  assert.equal(nx.id, 'incline_pushup');
+  const all = u.plan.days.flatMap((d) => d.items.map((it) => it.ex));
+  assert.ok(all.includes('incline_pushup') && !all.includes('wall_pushup'));
+  assert.equal(u.prog.incline_pushup.r, 10, 'empieza en el mínimo de repeticiones');
+});
+
+test('cardio suave no más largo de lo que camina seguido', () => {
+  const u = mkUser({ age: 86, height: 168, weight: 70, equip: 'home', gear: [], ability: { walk: 5 } });
+  const conds = g('weekSchedule')(u, WS).filter((e) => e.cond).map((e) => e.cond);
+  assert.ok(conds.length && conds.every((c) => c.min <= 8), JSON.stringify(conds.map((c) => c.min)));
+});

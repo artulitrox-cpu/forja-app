@@ -19,10 +19,13 @@ const stageOf=pr=>{const a=+(pr&&pr.age)||30;return a<13?'kid':a<18?'teen':a>=80
 const isMinor=pr=>['kid','teen'].includes(stageOf(pr));
 const isSenior=pr=>['senior','elder'].includes(stageOf(pr));
 // Si un ejercicio, movilidad, estiramiento o cardio es adecuado para la edad (marcas de SAFETY en js/catalog.js).
-function okFor(x,pr){const s=stageOf(pr);
+// La encuesta "Mi punto de partida" (profile.ability) lo matiza: si puedes bajar al suelo y levantarte, se permiten los
+// ejercicios en el suelo aunque tengas más de 80; con buen equilibrio, los de equilibrio con tu peso corporal.
+function okFor(x,pr){const s=stageOf(pr),ab=(pr&&pr.ability)||{};
  if(x.easy&&(s==='adult'||s==='teen'))return false;
  if(s==='kid'&&(x.skill||x.spine))return false;
- if(s==='senior'||s==='elder'){if(x.skill||x.hang||x.bal||x.spine||x.impact===true||x.impact==='high')return false;if(s==='elder'&&x.floor)return false}
+ if(s==='senior'||s==='elder'){if(x.skill||x.hang||x.spine||x.impact===true||x.impact==='high')return false;
+  if(x.bal&&!(ab.balance&&x.eq==='body'))return false;if(s==='elder'&&x.floor&&!ab.floor)return false}
  return true}
 /* ---- Material ---- */
 const isGym=pr=>((pr&&pr.equip)||'gym')==='gym';
@@ -81,6 +84,8 @@ const RATIO={
  machine:{chest_press:.4,incline_press:.35,shoulder_press:.3,lateral:.1,rear_delt:.15,squat:1,hamstring_curl:.25,calves:.6},
  cable:{triceps:.15,vertical_pull:.45,horizontal_row:.4,rear_delt:.1,biceps:.15,lateral:.03,core:.25}};
 function startW(ex,pr){if(!hasBio(pr)||ex.eq==='body')return null;const r=(RATIO[ex.eq]||{})[ex.slot];if(!r)return null;
+ // Si dijo qué mancuernas usa (en remo o press), cada ejercicio parte de ese peso en proporción.
+ if(ex.eq==='db'&&pr.ability&&pr.ability.db>0)return Math.max(1,Math.round(pr.ability.db*r/.15));
  let w=pr.weight*r*({beg:1,int:1.35,adv:1.7}[pr.level]||1)*(pr.sex==='f'?.7:1)*(pr.age>=50?.85:1)*(pr.loadMod||1)*({kid:.4,teen:.75,senior:.65,elder:.45}[stageOf(pr)]||1);
  const st=ex.eq==='db'?1:2.5;w=Math.max(st,Math.round(w/st)*st);if(ex.eq==='bar')w=Math.max(20,w);return w}
 /* ---- Periodización por mesociclos ---- */
@@ -140,13 +145,35 @@ function pickEx(slot,pr,{off=0,cyc=0,exclude=[]}={}){const st=stageOf(pr);
  const main=MAIN_SLOTS.has(slot),pref=pr.level==='adv'?LEVEL_PREF[main?'advMain':'advAcc']:LEG_ACC.has(slot)?LEVEL_PREF.advAcc:LEVEL_PREF[pr.level]||LEVEL_PREF.beg;
  // Intermedios y avanzados con material para cargar más: los básicos de carga limitada (sentadilla goblet) quedan al final.
  const heavy=main&&pr.level!=='beg'&&list.some(e=>!e.light&&e.eq!=='body');
- // Desde los 80 años, las versiones suaves (silla, pared, de pie) van primero.
- const scored=list.map((e,i)=>({e,sc:(heavy&&e.light?0:pref[e.eq]||0)+(st==='elder'&&e.easy?5:0),i})).sort((a,b)=>b.sc-a.sc||a.i-b.i);
+ // Desde los 80 años, las versiones suaves (silla, pared, de pie) van primero; con la encuesta, el escalón de cada uno.
+ const scored=list.map((e,i)=>({e,sc:(heavy&&e.light?0:pref[e.eq]||0)+(st==='elder'&&e.easy?5:0)+(abTarget(e,pr)===e.id?10:0),i})).sort((a,b)=>b.sc-a.sc||a.i-b.i);
  const shift=off+(main?0:cyc),top=scored[0].sc;
  let tier=scored.filter(x=>x.sc===top);
  // Variante de otro día o de otro bloque: entran las siguientes opciones con carga, nunca peso corporal ni carga limitada si hay material.
  if(tier.length<2&&shift>0)tier=[...tier,...scored.filter(x=>x.sc<top&&x.e.eq!=='body'&&!(heavy&&x.e.light))];
  return tier[shift%tier.length].e}
+/* ---- Escalones de dificultad (peso corporal) ----
+   Al llegar fácil al tope de repeticiones, el ejercicio pasa solo al siguiente escalón que sea adecuado y posible.
+   La encuesta "Mi punto de partida" coloca a cada uno en su escalón desde el principio. */
+const LADDERS=[['wall_pushup','incline_pushup','pushup','decline_pushup'],['sit_stand','air_squat','goblet'],['hip_ext','glute_bridge'],['seated_knee','deadbug','plank']];
+const ladderOf=id=>LADDERS.find(l=>l.includes(id))||null;
+function ladderNext(id,pr){const L=ladderOf(id);if(!L)return null;for(let i=L.indexOf(id)+1;i<L.length;i++){const e=X(L[i]);if(canUse(e,pr)&&okFor(e,pr))return e}return null}
+// Escalón inicial según la encuesta: las flexiones para todos; sentadilla, bisagra y core desde los 80 años.
+function abTarget(e,pr){const ab=pr.ability;if(!ab)return null;
+ if(LADDERS[0].includes(e.id))return ab.push?{none:'wall_pushup',wall:'wall_pushup',bench:'incline_pushup',knees:'incline_pushup',floor:'pushup'}[ab.push]:null;
+ if(stageOf(pr)!=='elder')return null;
+ if(LADDERS[1].includes(e.id))return ab.chair?(canUse(X('goblet'),pr)?'goblet':'air_squat'):'sit_stand';
+ if(LADDERS[2].includes(e.id))return ab.floor?'glute_bridge':'hip_ext';
+ if(LADDERS[3].includes(e.id))return ab.floor?'deadbug':'seated_knee';
+ return null}
+// Sube de escalón en todo el plan (en cada día que use ese ejercicio) y empieza en el mínimo de repeticiones.
+function promote(u,fromId){const nx=ladderNext(fromId,u.profile);if(!nx)return null;u.swaps=u.swaps||{};
+ u.plan.days.forEach(d=>d.items.forEach(it=>{if(it.ex===fromId)u.swaps[it.key]=nx.id}));
+ if(!u.prog[nx.id])u.prog[nx.id]={w:null,r:presc(nx,u.profile).min};regenPlan(u);return nx}
+// Aplica la encuesta: el plan se rehace con cada uno en su escalón (sin los escalones elegidos antes).
+function applyAbility(u){const ab=u.profile.ability||{};u.swaps=u.swaps||{};Object.keys(u.swaps).forEach(k=>{if(ladderOf(u.swaps[k]))delete u.swaps[k]});regenPlan(u);
+ if(ab.pushReps>0)u.plan.days.forEach(d=>d.items.forEach(it=>{if(!LADDERS[0].includes(it.ex))return;const ex=X(it.ex),p=presc(ex,u.profile);
+  u.prog[it.ex]={...(u.prog[it.ex]||{w:null}),r:Math.max(p.min,Math.min(20,Math.round(ab.pushReps*.7)))}}))}
 // Si un hueco no tiene ningún ejercicio posible (por material o edad), se usa otro patrón equivalente.
 const SLOT_ALT={lunge:'squat',vertical_pull:'horizontal_row',incline_press:'chest_press',hamstring_curl:'hinge',quad_iso:'squat',glute_iso:'hinge'};
 function genPlan(pr,{swaps={},cyc=0,split=null,nd=strengthDays(pr,daysOf(pr))}={}){
@@ -413,7 +440,7 @@ function assignConditioning(u,sched,ws){const pr=u.profile,g=FINISH_MIN[pr.goal]
   if(!pool.length){delete e.cond;return}
   c.machine=pool[(weekN+mi++)%pool.length].id;
   if(isH){const p=hiitProto(u);if(p===HIIT_MOD)c.kind='mod';Object.assign(c,{proto:p.id,rounds:p.rounds,work:p.work,rest:p.rest,min:protoMin(p.rounds,p.work,p.rest)})}
-  else c.min=lissMin(u,c.slot==='day'?CARDIO_DAY_MIN[g]:FINISH_MIN[g]);
+  else{c.min=lissMin(u,c.slot==='day'?CARDIO_DAY_MIN[g]:FINISH_MIN[g]);const w=pr.ability&&pr.ability.walk;if(w)c.min=Math.min(c.min,Math.max(8,w))}
   if(wi.deload)c.min=Math.max(8,Math.round(c.min*.6))})}
 // Progresión del acondicionamiento según la valoración. Devuelve la nota para el resumen.
 function condProgress(u,c,rt){u.cprog=u.cprog||{};

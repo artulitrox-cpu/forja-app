@@ -418,7 +418,7 @@ function safetyCard(u){const s=stageOf(u.profile);if(u.settings&&u.settings.safe
   :'Si tienes una enfermedad del corazón, presión alta, mareos o caídas recientes, consulta a tu médico antes de empezar. Ten una silla firme o una pared cerca para apoyarte. Para si notas dolor en el pecho, mareo o falta de aire, y bebe agua.';
  return `<section class="card p-4 mt-3" style="border-color:var(--accent)"><b class="block">Para entrenar con seguridad</b><span class="block text-sm mt-1">${txt}</span><button class="btn-ghost mt-3" data-a="safeok" style="border-color:var(--accent)">Entendido</button></section>`}
 function homeAlerts(u,ss){const split=h=>h.split(/(?=<section)/).map(x=>x.trim()).filter(Boolean);
- const list=[safetyCard(u),deloadChoice(u),deloadSuggest(u),fatigueAlert(u,ss),...split(injBanners(u)),...split(banners(u))].filter(Boolean);if(!list.length)return '';
+ const list=[safetyCard(u),abilityCard(u),deloadChoice(u),deloadSuggest(u),fatigueAlert(u,ss),...split(injBanners(u)),...split(banners(u))].filter(Boolean);if(!list.length)return '';
  return `<div class="mt-6">${list[0]}${list.length>1?`<details class="mt-2"><summary class="btn-text" style="padding:0">${list.length-1} ${list.length===2?'aviso más':'avisos más'}</summary>${list.slice(1).join('')}</details>`:''}</div>`}
 function liveBanner(u){return u.live?`<section class="card p-4 mt-4 flex items-center gap-3" style="border-color:var(--hard)"><span style="color:var(--hard)">●</span><span class="flex-1"><b class="block">Grabando: ${esc(sportName(u.live))}</b><span class="text-sm text-dim tabular-nums" id="lv-mini">${fmtDur(Date.now()-u.live.start)}</span></span><button class="btn-primary" style="min-height:44px" data-a="livego">Volver</button></section>`:''}
 function vHome(){const u=U(),a=u.active;
@@ -571,12 +571,35 @@ function openAddAcct(){modal(`<h2 class="font-display text-3xl font-extrabold le
  <form data-auth2 class="flex flex-col gap-3 mt-4"><div><label class="lbl" for="aa-email">Correo</label><input id="aa-email" name="email" type="email" autocomplete="off" class="field" required></div>
   <div><label class="lbl" for="aa-pass">Contraseña</label><input id="aa-pass" name="password" type="password" autocomplete="new-password" minlength="6" class="field" required></div>
   <div class="flex gap-2"><button class="btn-primary flex-1" style="min-height:50px" type="submit" value="in">Entrar</button><button class="btn-ghost flex-1" style="min-height:50px" type="submit" value="up">Crear cuenta</button></div></form>`,'Añadir otra cuenta')}
+// "Mi punto de partida": 5 preguntas de capacidad (y el peso de mancuernas, opcional) para empezar en el escalón de cada uno.
+const yesNo=(name,val)=>seg(name,{yes:'Sí',no:'No'},val===true?'yes':val===false?'no':'');
+function openAbility(){const ab=U().profile.ability||{};
+ modal(`<h2 class="font-display text-3xl font-extrabold leading-none">Mi punto de partida</h2><p class="text-dim mt-2">Cuéntanos qué puedes hacer hoy y el plan empieza a tu nivel. Puedes cambiarlo cuando quieras en Perfil.</p>
+ <form data-ability class="flex flex-col gap-5 mt-5">
+  <div><span class="lbl">1. ¿Qué flexiones puedes hacer seguidas?</span>${seg('push',{none:'Ninguna',wall:'En la pared',bench:'Con manos en un banco o mesa',knees:'En el suelo con rodillas',floor:'En el suelo'},ab.push||'')}
+   <label class="lbl mt-3" for="ab-reps">¿Cuántas seguidas? (opcional)</label><input id="ab-reps" name="pushReps" type="number" inputmode="numeric" min="0" max="200" class="field" value="${ab.pushReps||''}"></div>
+  <div><span class="lbl">2. ¿Puedes bajar al suelo y levantarte sin ayuda?</span>${yesNo('floor',ab.floor)}</div>
+  <div><span class="lbl">3. ¿Aguantas 10 segundos sobre una pierna sin apoyarte?</span>${yesNo('balance',ab.balance)}</div>
+  <div><span class="lbl">4. ¿Te levantas de una silla 10 veces seguidas sin usar las manos?</span>${yesNo('chair',ab.chair)}</div>
+  <div><span class="lbl">5. ¿Cuánto rato caminas seguido sin parar?</span>${seg('walk',{5:'Menos de 10 min',15:'10 a 20 min',30:'20 a 40 min',45:'Más de 40 min'},ab.walk||'')}</div>
+  <div><label class="lbl" for="ab-db">Peso de las mancuernas que sueles usar en remo o press (opcional)</label><div class="relative"><input id="ab-db" name="db" type="number" inputmode="decimal" min="0" max="80" step=".5" class="field pr-12" value="${ab.db||''}"><span class="absolute right-4 top-1/2 -translate-y-1/2 text-dim text-sm">kg</span></div></div>
+  <button class="btn-primary w-full" type="submit">Guardar y ajustar el plan</button></form>`,'Mi punto de partida')}
+function saveAbility(f){const u=U();if(u.active&&!confirm('Tienes una sesión a medias. Ajustar el plan la descartará. ¿Continuar?'))return;const fd=new FormData(f),yn=k=>fd.get(k)==='yes'?true:fd.get(k)==='no'?false:undefined,num=k=>{const v=parseFloat(String(fd.get(k)||'').replace(',','.'));return v>0?v:undefined};
+ const push=fd.get('push')||undefined,ab={push,pushReps:num('pushReps'),floor:yn('floor'),balance:yn('balance'),chair:yn('chair'),walk:num('walk'),db:num('db')};
+ // Quien hace flexiones en el suelo puede bajar al suelo.
+ if(push==='floor'||push==='knees')ab.floor=true;
+ u.profile.ability=Object.fromEntries(Object.entries(ab).filter(([,v])=>v!==undefined));u.profile.abilityAt=Date.now();
+ u.active=null;applyAbility(u);save();closeModal();view='home';render();scrollTo(0,0);toast('Plan ajustado a tu punto de partida')}
+// En Hoy, para mayores y niños, hasta que respondan o lo descarten.
+function abilityCard(u){if(u.profile.ability||(u.settings&&u.settings.abNo)||!['kid','senior','elder'].includes(stageOf(u.profile)))return '';
+ return `<section class="card p-4 mt-3" style="border-color:var(--easy)"><b class="block">Tu punto de partida (1 minuto)</b><span class="block text-sm mt-1">Si ya haces ejercicio, cuéntanos qué puedes hacer (flexiones, equilibrio, caminar) y el plan empieza a tu nivel.</span><span class="flex flex-wrap gap-2 mt-3"><button class="btn-ghost" data-a="abopen" style="border-color:var(--easy)">Responder</button><button class="btn-text" data-a="abno">Ahora no</button></span></section>`}
 function vProfile(){const u=U(),ids=Object.keys(S.users);
  return `<section class="pt-6"><h1 class="h1">Mi perfil</h1><p class="text-dim mt-2">Cambiar estos datos regenera el plan. Tu historial y tus cargas se conservan.</p></section>
  <section class="card p-5 mt-4"><h2 class="h2">Facilidad de uso</h2>
   <label class="check mt-3"><input type="checkbox" data-a="easebig" ${u.settings&&u.settings.big?'checked':''}><span><b>Texto más grande</b> en toda la app.</span></label>
   <label class="check mt-2"><input type="checkbox" data-a="easesimple" ${simpleOn(u)?'checked':''}><span><b>Modo sencillo:</b> menos secciones y datos, e indicaciones con palabras simples.</span></label>
   ${simpleOn(u)?'<div class="flex flex-wrap gap-2 mt-3"><button class="btn-ghost" data-a="tab" data-v="injuries">Molestias o lesiones</button><button class="btn-ghost" data-a="tab" data-v="body">Peso y medidas</button></div>':''}</section>
+ <section class="card p-5 mt-4"><h2 class="h2">Mi punto de partida</h2><p class="text-sm text-dim mt-1">${u.profile.ability?'Ya respondiste. El plan empieza en tu escalón de cada ejercicio y sube solo cuando te resulte fácil.':'Es opcional. Cuéntanos qué puedes hacer y el plan empieza a tu nivel.'}</p><button class="btn-ghost mt-3" data-a="abopen">${u.profile.ability?'Cambiar respuestas':'Responder (1 minuto)'}</button></section>
  <section class="card p-5 mt-4"><h2 class="h2">Cómo ajustamos tu plan</h2><ul class="mt-3 flex flex-col gap-2">${adjNotes(u.profile).map(n=>`<li class="flex gap-2"><span class="dot d-ok mt-2 flex-none"></span><span>${esc(n)}</span></li>`).join('')}</ul></section>
  <section class="card p-5 mt-4">${profileForm(u.profile,'edit')}</section>
  <section class="card p-5 mt-6"><h2 class="h2">Cuenta y sincronización</h2><div class="mt-3">${syncCard()}</div></section>
@@ -992,8 +1015,13 @@ function progress(u,ex,it,done){const p=it.p,g=prog(u,ex,p),sc={easy:-1,ok:0,har
  else if(avg<.5){if(weighted&&g.r+step>p.max){g.w=rnd(g.w+I);g.r=p.min;note=`+${fmtKg(I)} kg, vuelves a ${p.min} ${un}`}else{g.r+=step;note=`+${step} ${un}`}}
  else{if(avg>=1&&weighted){g.w=rnd(Math.max(0,g.w-I));g.r=p.min;note=`−${fmtKg(I)} kg`}else{g.r=Math.max(ex.time?10:1,g.r-step);note=`−${step} ${un}`}}
  // Peso corporal: a partir de 20 reps (o 90 s) toca una variante más difícil, no seguir sumando.
- if(!weighted){const cap=ex.time?90:20;if(g.r>=cap){g.r=cap;note=ex.time?`Tope de ${cap} s: prueba una variante más difícil`:`Tope de ${cap} reps: prueba una variante más difícil o añade peso`}}
- return {note,avg,next:loadTxt(ex,g,u.profile)}}
+ let cap=false;if(!weighted){const top=ex.time?90:20;if(g.r>=top){g.r=top;cap=true;note=ex.time?`Tope de ${top} s: prueba una variante más difícil`:`Tope de ${top} reps: prueba una variante más difícil o añade peso`}}
+ return {note,avg,cap,next:loadTxt(ex,g,u.profile)}}
+// Al llegar al tope con una valoración fácil o normal, el ejercicio sube solo al siguiente escalón (js/plan.js: promote).
+// Sin un escalón adecuado para su edad, a un mayor se le propone mantener el nivel con más control (no una variante que no puede elegir).
+function progressUp(u,ex,it,done){const r=progress(u,ex,it,done);if(!r.cap||r.avg>0)return r;const nx=promote(u,ex.id);
+ if(!nx)return isSenior(u.profile)&&!ex.time?{...r,note:'Tope de 20 reps: mantén este nivel y hazlas más lentas'}:r;
+ return {...r,note:`Siguiente nivel: ${nx.n}`,next:loadTxt(nx,prog(u,nx,presc(nx,u.profile)),u.profile)}}
 function finish(){const u=U(),a=u.active;normActive(a);seqStop(false);
  const setsDone=a.items.some(it=>it.sets.some(s=>s.rt)),any=setsDone||(a.cond&&a.cond.done)||a.mob.done||a.stretch.done;
  if(!any){if(confirm('No has registrado nada. ¿Descartar la sesión?')){u.active=null;save();endTimer(false);view='home';render()}return}
@@ -1002,7 +1030,7 @@ function finish(){const u=U(),a=u.active;normActive(a);seqStop(false);
  a.items.forEach(it=>{const ex=X(it.ex),done=it.sets.filter(s=>s.rt);if(!done.length)return;sets+=done.length;
   done.forEach(s=>{if(!ex.time)vol+=(+s.w||0)*(+s.r||0)});
   h.items.push({ex:it.ex,sets:done.map(({w,r,rt})=>({w,r,rt}))});// Con descarga o con la pierna rebajada por fatiga, los pesos no eran los habituales: no cambian la referencia.
-  changes.push({ex,...(a.deload||it.leg?{note:a.deload?'Sin cambios (descarga)':`Sin cambios (pierna al ${100-it.leg} % por fatiga)`,avg:0,next:loadTxt(ex,prog(u,ex,it.p),u.profile)}:progress(u,ex,it,done))})});
+  changes.push({ex,...(a.deload||it.leg?{note:a.deload?'Sin cambios (descarga)':`Sin cambios (pierna al ${100-it.leg} % por fatiga)`,avg:0,next:loadTxt(ex,prog(u,ex,it.p),u.profile)}:progressUp(u,ex,it,done))})});
  const c=a.cond&&a.cond.done?a.cond:null,cNote=c?(a.deload?'Sin cambios (descarga)':condProgress(u,c,c.rt||'ok')):'';
  h.blocks={mob:!!a.mob.done,stretch:!!a.stretch.done,cond:c?{kind:c.kind,machine:c.machine,min:c.min,rt:c.rt||'ok'}:null};h.cardioMin=c?c.min:0;
  h.vol=vol;h.sets=sets;h.est=a.est||itemsEst(a);const prs=newRecords(u.history,h);if(prs.length)h.prs=prs.map(x=>x.ex);const hr=typeof hrStats==='function'?hrStats(a.start):null;if(hr)h.hr=hr;let pk=null;{const ks=HR.samples.filter(x=>x.t>=a.start);if(ks.length>1){const r=kcalFromSamples(ks,u.profile);if(r.coveredMs>=60000)h.kcalReal=Math.round(r.kcal);pk=notePeak(u,ks)}}u.history.unshift(h);
@@ -1013,7 +1041,7 @@ function finish(){const u=U(),a=u.active;normActive(a);seqStop(false);
   <div class="grid grid-cols-3 gap-2 mt-5"><div class="stat"><b>${fmtDur(h.dur)}</b><span>duración (estimada ~${Math.round(h.est/60)} min)</span></div>${sets?`<div class="stat"><b>${sets}</b><span>series</span></div><div class="stat"><b>${h.kcalReal?nf(h.kcalReal):Math.round(vol)}</b><span>${h.kcalReal?'kcal reales (pulso)':'kg movidos'}</span></div>`:`<div class="stat"><b>${h.cardioMin}</b><span>min de cardio</span></div><div class="stat"><b>${[h.blocks.mob,h.blocks.stretch].filter(Boolean).length}</b><span>bloques de movilidad</span></div>`}</div>
   ${prs.length?`<div class="card p-4 mt-4" style="border-color:var(--accent)"><b class="block" style="color:var(--accent)">¡Récord${prs.length>1?'s':''} personal${prs.length>1?'es':''}!</b>${prs.map(x=>`<div class="flex justify-between gap-3 text-sm mt-1"><span>${esc(X(x.ex).n)}</span><b>${x.kind==='e1rm'?`1RM est. ${nf(Math.round(x.value*10)/10)} kg`:`${x.value} reps`}</b></div>`).join('')}</div>`:''}
   ${changes.length||c?`<h3 class="h2 text-xl mt-6">Ajustes para la próxima vez</h3>`:''}
-  <div class="flex flex-col gap-2 mt-3">${changes.map(x=>`<div class="flex items-center gap-3 p-3 rounded-2xl" style="background:var(--surface2)"><span class="dot ${x.avg<=-.5?'d-easy':x.avg<.5?'d-ok':'d-hard'}"></span><span class="flex-1 min-w-0"><span class="block font-semibold">${esc(x.ex.n)}</span><span class="block text-sm text-dim">${x.next}</span></span><span class="font-semibold whitespace-nowrap">${x.note}</span></div>`).join('')}
+  <div class="flex flex-col gap-2 mt-3">${changes.map(x=>`<div class="flex items-center gap-3 p-3 rounded-2xl" style="background:var(--surface2)"><span class="dot ${x.avg<=-.5?'d-easy':x.avg<.5?'d-ok':'d-hard'}"></span><span class="flex-1 min-w-0"><span class="block font-semibold">${esc(x.ex.n)}</span><span class="block text-sm text-dim">${x.next}</span></span><span class="font-semibold text-right" style="max-width:48%">${x.note}</span></div>`).join('')}
   ${c?`<div class="flex items-center gap-3 p-3 rounded-2xl" style="background:var(--surface2)"><span class="dot d-${c.rt||'ok'}"></span><span class="flex-1 min-w-0"><span class="block font-semibold">${esc(condKindLbl(c))}: ${esc(cm?cm.n:'')}</span><span class="block text-sm text-dim">${c.min} min</span></span><span class="font-semibold text-right">${esc(cNote)}</span></div>`:''}</div>
   <button class="btn-primary w-full mt-6" data-a="close">Listo</button>`,'Resumen de la sesión');if(pk)toast(peakTxt(pk))}
 
@@ -1035,6 +1063,8 @@ const A={
  pipenter:()=>pipEnter(),
  easebig:()=>{const u=U();u.settings={...(u.settings||{}),big:!(u.settings&&u.settings.big)};save();render()},
  easesimple:()=>{const u=U();u.settings={...(u.settings||{}),simple:!simpleOn(u)};save();render()},
+ abopen:()=>openAbility(),
+ abno:()=>{const u=U();u.settings={...(u.settings||{}),abNo:true};save();render()},
  safeok:()=>{const u=U();u.settings={...(u.settings||{}),safeSeen:true};save();render()},
  wknooffer:()=>{weekEdit(U(),weekStart()).noOffer=true;save();render()},
  pushon:async()=>{const msg=await pushEnable();const u=U();if(msg){toast(msg);return}u.settings={...(u.settings||{}),push:{...pushCfg(u),on:true}};save();await pushSyncReminders(true);render();toast('Notificaciones activadas')},
@@ -1126,6 +1156,7 @@ document.addEventListener('submit',e=>{const ck=e.target.closest('form[data-ck]'
  const af=e.target.closest('form[data-act]');if(af){e.preventDefault();const u=U(),a=addActivity(u,readActivity(af));save();closeModal();render();showActivityResult(a);return}
  const ij=e.target.closest('form[data-inj]');if(ij){e.preventDefault();const fd=new FormData(ij);injDraft={muscle:ij.dataset.inj,pain:+fd.get('pain')||1,mob:+fd.get('mob')||0,infl:+fd.get('infl')||0,rest:+fd.get('rest')||0,flags:fd.getAll('flags')};showTriage();return}
  const au=e.target.closest('form[data-auth]');if(au){e.preventDefault();doAuth(au,e.submitter&&e.submitter.value==='up'?'up':'in');return}
+ const abf=e.target.closest('form[data-ability]');if(abf){e.preventDefault();saveAbility(abf);return}
  const a2=e.target.closest('form[data-auth2]');if(a2){e.preventDefault();addAccount(a2,e.submitter&&e.submitter.value==='up'?'up':'in');return}
  const cf=e.target.closest('form[data-sbcfg]');if(cf){e.preventDefault();const url=String(new FormData(cf).get('url')||'').trim().replace(/\/+$/,'');if(!/^https:\/\//.test(url)){toast('La URL debe empezar por https://');return}try{localStorage.setItem('forja.sburl',url)}catch(err){}sbInit();render();toast('Conexión guardada. Crea tu cuenta o entra.');return}
 const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const pr=readProfile(f);
